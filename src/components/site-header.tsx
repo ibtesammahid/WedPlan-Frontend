@@ -22,7 +22,7 @@ export default function SiteHeader() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [lastPath, setLastPath] = useState(pathname);
-  const profileRef = useRef(null);
+  const profileRef = useRef<HTMLDivElement>(null);
 
   // Close menus whenever the page changes. Adjusting state during render is the
   // recommended React pattern for keeping derived state in sync without an effect.
@@ -33,8 +33,12 @@ export default function SiteHeader() {
   }
 
   useEffect(() => {
-    function handleClickOutside(event) {
-      if (profileRef.current && !profileRef.current.contains(event.target)) {
+    function handleClickOutside(event: MouseEvent) {
+      if (
+        profileRef.current &&
+        event.target instanceof Node &&
+        !profileRef.current.contains(event.target)
+      ) {
         setProfileOpen(false);
       }
     }
@@ -48,7 +52,7 @@ export default function SiteHeader() {
     router.push("/");
   }
 
-  const isActive = (href) =>
+  const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 
   return (
