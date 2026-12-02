@@ -11,13 +11,14 @@ import Button, { buttonClasses } from "@/components/ui/button";
 import EmptyState from "@/components/ui/empty-state";
 import PageLoader from "@/components/ui/page-loader";
 import { api } from "@/lib/api";
+import type { Service } from "@/types";
 
 export default function EditVendorServicePage() {
   const params = useParams();
   const id = params?.id;
   const { user } = useAuth();
 
-  const [service, setService] = useState(null);
+  const [service, setService] = useState<Service | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
@@ -27,12 +28,12 @@ export default function EditVendorServicePage() {
 
     let active = true;
 
-    api(`/services/${id}`)
+    api<{ data: Service }>(`/services/${id}`)
       .then((result) => {
         if (active) setService(result.data);
       })
-      .catch((err) => {
-        if (active) setError(err.message || "Could not load this service.");
+      .catch((err: unknown) => {
+        if (active) setError(err instanceof Error ? err.message : "Could not load this service.");
       })
       .finally(() => {
         if (active) setLoading(false);

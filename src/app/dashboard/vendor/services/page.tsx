@@ -15,25 +15,32 @@ import EmptyState from "@/components/ui/empty-state";
 import Modal from "@/components/ui/modal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/components/providers";
+import type { Service, ServiceStatus } from "@/types";
 
-const tabs = ["all", "pending", "approved", "rejected"];
+const tabs = ["all", "pending", "approved", "rejected"] as const;
+
+type ServiceTab = (typeof tabs)[number];
+
+function isServiceTab(status: ServiceStatus, tab: ServiceTab): boolean {
+  return tab !== "all" && status === tab;
+}
 
 export default function VendorServicesPage() {
   const { user } = useAuth();
-  const { data, loading, error, reload } = useApi("/services/mine");
-  const [tab, setTab] = useState("all");
+  const { data, loading, error, reload } = useApi<Service[]>("/services/mine");
+  const [tab, setTab] = useState<ServiceTab>("all");
   const [busyId, setBusyId] = useState("");
-  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState<Service | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   const services = data ?? [];
-  const filtered = tab === "all" ? services : services.filter((service) => service.status === tab);
+  const filtered = tab === "all" ? services : services.filter((service) => isServiceTab(service.status, tab));
   const isPremium = user?.subscriptionPlan === "premium";
   const activeCount = services.filter(
     (service) => service.isActive && service.status !== "rejected",
   ).length;
 
-  async function toggleActive(service) {
+  async function toggleActive(service: Service): Promise<void> {
     setBusyId(service.id);
     try {
       await api(`/services/${service.id}`, {
@@ -43,13 +50,14 @@ export default function VendorServicesPage() {
       toast.success(service.isActive ? "Service paused." : "Service is active again.");
       await reload();
     } catch (err) {
-      toast.error(err.message);
+      const message = err instanceof Error ? err.message : "Could not update this service.";
+      toast.error(message);
     } finally {
       setBusyId("");
     }
   }
 
-  async function confirmDelete() {
+  async function confirmDelete(): Promise<void> {
     if (!deleteTarget) return;
     setDeleting(true);
     try {
@@ -58,7 +66,8 @@ export default function VendorServicesPage() {
       setDeleteTarget(null);
       await reload();
     } catch (err) {
-      toast.error(err.message);
+      const message = err instanceof Error ? err.message : "Could not delete this service.";
+      toast.error(message);
     } finally {
       setDeleting(false);
     }
@@ -98,7 +107,7 @@ export default function VendorServicesPage() {
               tab === item ? "bg-ink text-cream" : "text-ink-soft hover:text-ink",
             )}
           >
-            {item} {item === "all" ? `(${services.length})` : `(${services.filter((s) => s.status === item).length})`}
+            {item} {item === "all" ? `(${services.length})` : `(${services.filter((s) => isServiceTab(s.status, item)).length})`}
           </button>
         ))}
       </div>
