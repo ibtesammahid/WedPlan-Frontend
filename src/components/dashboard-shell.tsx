@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowUpRight, BadgeCheck, ChevronDown, LogOut, Menu, X } from "lucide-react";
@@ -8,10 +8,19 @@ import { useAuth } from "@/components/providers";
 import Avatar from "@/components/ui/avatar";
 import Badge from "@/components/ui/badge";
 import Icon from "@/components/ui/icon";
-import { DASHBOARD_LINKS } from "@/lib/constants";
+import { DASHBOARD_LINKS, type DashboardLink } from "@/lib/constants";
 import { cn } from "@/lib/utils";
+import type { User } from "@/types";
 
-function SidebarContent({ user, links, pathname, onNavigate, onSignOut }) {
+interface SidebarContentProps {
+  user: User;
+  links: DashboardLink[];
+  pathname: string;
+  onNavigate?: () => void;
+  onSignOut: () => void;
+}
+
+function SidebarContent({ user, links, pathname, onNavigate, onSignOut }: SidebarContentProps) {
   const isVendor = user.role === "vendor";
 
   return (
@@ -84,13 +93,19 @@ function SidebarContent({ user, links, pathname, onNavigate, onSignOut }) {
   );
 }
 
-export default function DashboardShell({ children }) {
+interface DashboardShellProps {
+  children: ReactNode;
+}
+
+export default function DashboardShell({ children }: DashboardShellProps) {
   const { user, signOut } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const links = DASHBOARD_LINKS[user?.role] ?? DASHBOARD_LINKS.customer;
+  if (!user) return <>{children}</>;
+
+  const links = DASHBOARD_LINKS[user.role] ?? DASHBOARD_LINKS.customer;
 
   async function handleSignOut() {
     await signOut();

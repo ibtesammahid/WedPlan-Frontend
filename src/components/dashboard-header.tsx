@@ -1,4 +1,12 @@
-export default function DashboardHeader({ title, description, action }) {
+import type { ReactNode } from "react";
+
+interface DashboardHeaderProps {
+  title: ReactNode;
+  description?: ReactNode;
+  action?: ReactNode;
+}
+
+export default function DashboardHeader({ title, description, action }: DashboardHeaderProps) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
