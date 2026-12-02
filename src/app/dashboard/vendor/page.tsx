@@ -24,16 +24,18 @@ import EmptyState from "@/components/ui/empty-state";
 import { useApi } from "@/hooks/use-api";
 import { formatDate, formatPrice } from "@/lib/utils";
 import { CalendarDays } from "lucide-react";
+import type { Booking, Service, User } from "@/types";
 
 export default function VendorOverviewPage() {
   const { user } = useAuth();
-  const services = useApi("/services/mine");
-  const bookings = useApi("/bookings/vendor");
-  const profile = useApi("/users/me");
+  const services = useApi<Service[]>("/services/mine");
+  const bookings = useApi<Booking[]>("/bookings/vendor");
+  const profile = useApi<User>("/users/me");
 
   const serviceList = services.data ?? [];
   const bookingList = bookings.data ?? [];
-  const plan = profile.data?.subscriptionPlan ?? "free";
+  const profileData = profile.data;
+  const plan = profileData?.subscriptionPlan ?? "free";
   const loading = services.loading || bookings.loading || profile.loading;
 
   const activeServices = serviceList.filter(
@@ -83,9 +85,9 @@ export default function VendorOverviewPage() {
         <StatCard
           icon={TrendingUp}
           label="Profile"
-          value={profile.data?.businessName ? "Complete" : "Add business name"}
+          value={profileData?.businessName ? "Complete" : "Add business name"}
           tone="ink"
-          hint={profile.data?.businessName || "Shown to couples on listings"}
+          hint={profileData?.businessName || "Shown to couples on listings"}
         />
       </div>
 
@@ -154,7 +156,7 @@ export default function VendorOverviewPage() {
                   <Badge tone="gold"><BadgeCheck className="size-3" /> Premium active</Badge>
                   <p className="mt-2 text-sm text-ink-soft">
                     Unlimited services and the premium badge are active until{" "}
-                    <strong className="text-ink">{formatDate(profile.data?.subscriptionExpiresAt)}</strong>.
+                    <strong className="text-ink">{formatDate(profileData?.subscriptionExpiresAt ?? "")}</strong>.
                   </p>
                 </div>
               ) : (
@@ -209,7 +211,7 @@ export default function VendorOverviewPage() {
             </CardContent>
           </Card>
 
-          {!profile.data?.businessName && (
+          {!profileData?.businessName && (
             <div className="rounded-2xl border border-rose/20 bg-rose-light/60 p-5">
               <p className="font-medium">Complete your vendor profile</p>
               <p className="mt-1 text-sm text-ink-soft">
