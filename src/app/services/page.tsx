@@ -10,22 +10,31 @@ import { CardSkeleton } from "@/components/ui/skeleton";
 import { Input, Select, Label } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { SERVICE_CATEGORIES } from "@/lib/constants";
+import type { ApiListResponse, Service } from "@/types";
+
+interface ServiceFilters {
+  search: string;
+  category: string;
+  location: string;
+  sort: string;
+}
 
 function BrowseContent() {
   const searchParams = useSearchParams();
 
-  const [filters, setFilters] = useState({
+  const [filters, setFilters] = useState<ServiceFilters>({
     search: "",
     category: searchParams.get("category") || "",
     location: "",
     sort: "newest",
   });
-  const [services, setServices] = useState([]);
+  const [services, setServices] = useState<Service[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const update = (field, value) => setFilters((current) => ({ ...current, [field]: value }));
+  const update = (field: keyof ServiceFilters, value: string) =>
+    setFilters((current) => ({ ...current, [field]: value }));
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -37,11 +46,13 @@ function BrowseContent() {
     if (filters.location.trim()) params.set("location", filters.location.trim());
 
     try {
-      const result = await api(`/services?${params.toString()}`);
+      const result = await api<ApiListResponse<Service>>(`/services?${params.toString()}`);
       setServices(result.data ?? []);
       setTotal(result.pagination?.total ?? 0);
     } catch (err) {
-      setError(err.message || "Could not load wedding services.");
+      setError(
+        (err instanceof Error ? err.message : "") || "Could not load wedding services.",
+      );
       setServices([]);
       setTotal(0);
     } finally {
