@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "motion/react";
@@ -11,6 +11,12 @@ import { useAuth } from "@/components/providers";
 import { ROLE_HOME } from "@/lib/constants";
 import Button from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
+import type { User } from "@/types";
+
+interface SignInFormState {
+  email: string;
+  password: string;
+}
 
 function SignInForm() {
   const router = useRouter();
@@ -23,16 +29,19 @@ function SignInForm() {
       ? rawNext
       : null;
 
-  const [form, setForm] = useState({ email: "", password: "" });
+  const [form, setForm] = useState<SignInFormState>({ email: "", password: "" });
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState("");
 
-  function update(field, value) {
+  function update<Field extends keyof SignInFormState>(
+    field: Field,
+    value: SignInFormState[Field],
+  ) {
     setForm((current) => ({ ...current, [field]: value }));
   }
 
-  async function handleSubmit(event) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
 
@@ -60,7 +69,9 @@ function SignInForm() {
 
     // Prefer the fresh session so we redirect using the latest role.
     const session = await authClient.getSession();
-    const user = session?.data?.user ?? data?.user;
+    const user =
+      (session?.data?.user as unknown as User | undefined) ??
+      (data?.user as unknown as User | undefined);
 
     if (user?.isBlocked) {
       toast.error("This account has been blocked. Please contact support.");
@@ -70,7 +81,7 @@ function SignInForm() {
     }
 
     toast.success(`Welcome back${user?.name ? `, ${user.name.split(" ")[0]}` : ""}!`);
-    router.replace(next || ROLE_HOME[user?.role] || "/");
+    router.replace(next || (user && ROLE_HOME[user.role]) || "/");
     router.refresh();
   }
 

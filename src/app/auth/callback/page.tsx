@@ -8,6 +8,7 @@ import { useAuth } from "@/components/providers";
 import { ROLE_HOME } from "@/lib/constants";
 import PageLoader from "@/components/ui/page-loader";
 import { buttonClasses } from "@/components/ui/button";
+import type { User } from "@/types";
 
 /** Landing page after Google sign-in. The session cookie is already set. */
 export default function AuthCallbackPage() {
@@ -21,16 +22,17 @@ export default function AuthCallbackPage() {
     async function finish() {
       await refetch();
       const { data } = await authClient.getSession();
+      const user = data?.user as unknown as User | undefined;
 
       if (cancelled) return;
 
-      if (data?.user) {
-        if (data.user.isBlocked) {
+      if (user) {
+        if (user.isBlocked) {
           await authClient.signOut();
           router.replace("/sign-in?blocked=1");
           return;
         }
-        router.replace(ROLE_HOME[data.user.role] || "/");
+        router.replace(ROLE_HOME[user.role] || "/");
       } else {
         setFailed(true);
       }

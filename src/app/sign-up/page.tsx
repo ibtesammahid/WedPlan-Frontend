@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ChangeEvent, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
@@ -14,8 +14,19 @@ import Button from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import Avatar from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
+import type { Role, User as AuthUser } from "@/types";
 
-const emptyForm = {
+type SignUpRole = Extract<Role, "customer" | "vendor">;
+
+interface SignUpForm {
+  name: string;
+  email: string;
+  password: string;
+  role: SignUpRole;
+  businessName: string;
+}
+
+const emptyForm: SignUpForm = {
   name: "",
   email: "",
   password: "",
@@ -23,12 +34,26 @@ const emptyForm = {
   businessName: "",
 };
 
+const roleOptions: Array<{ value: SignUpRole; title: string; text: string }> = [
+  { value: "customer", title: "Couple", text: "Discover and book vendors" },
+  { value: "vendor", title: "Vendor", text: "List and manage services" },
+];
+
+const passwordRuleLabels: Array<{
+  key: "length" | "upper" | "lower";
+  label: string;
+}> = [
+  { key: "length", label: "6+ characters" },
+  { key: "upper", label: "One uppercase" },
+  { key: "lower", label: "One lowercase" },
+];
+
 export default function SignUpPage() {
   const router = useRouter();
   const { refetch } = useAuth();
 
-  const [form, setForm] = useState(emptyForm);
-  const [imageFile, setImageFile] = useState(null);
+  const [form, setForm] = useState<SignUpForm>(emptyForm);
+  const [imageFile, setImageFile] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
@@ -42,11 +67,11 @@ export default function SignUpPage() {
   };
   const passwordValid = Object.values(passwordRules).every(Boolean);
 
-  function update(field, value) {
+  function update<Field extends keyof SignUpForm>(field: Field, value: SignUpForm[Field]) {
     setForm((current) => ({ ...current, [field]: value }));
   }
 
-  function chooseImage(event) {
+  function chooseImage(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
 
@@ -68,7 +93,7 @@ export default function SignUpPage() {
     setPreview("");
   }
 
-  async function handleSubmit(event) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setTouched(true);
     setError("");
@@ -94,14 +119,18 @@ export default function SignUpPage() {
         image = await uploadImage(imageFile);
       }
 
-      const { data, error: authError } = await authClient.signUp.email({
+      const signUpPayload = {
         name: form.name.trim(),
         email: form.email.trim(),
         password: form.password,
         image,
         role: form.role,
         ...(form.role === "vendor" ? { businessName: form.businessName.trim() } : {}),
-      });
+      };
+      type SignUpEmailParams = Parameters<typeof authClient.signUp.email>[0];
+      const { data, error: authError } = await authClient.signUp.email(
+        signUpPayload as unknown as SignUpEmailParams,
+      );
 
       if (authError) {
         throw new Error(authError.message || "Could not create your account.");
@@ -109,13 +138,17 @@ export default function SignUpPage() {
 
       await refetch();
       const session = await authClient.getSession();
-      const user = session?.data?.user ?? data?.user;
+      const user =
+        (session?.data?.user as unknown as AuthUser | undefined) ??
+        (data?.user as unknown as AuthUser | undefined);
 
       toast.success("Your WedPlan account is ready!");
-      router.replace(ROLE_HOME[user?.role] || "/");
+      router.replace((user && ROLE_HOME[user.role]) || "/");
       router.refresh();
     } catch (err) {
-      const message = err.message || "Could not create your account. Please try again.";
+      const message =
+        (err instanceof Error ? err.message : "") ||
+        "Could not create your account. Please try again.";
       setError(message);
       toast.error(message);
     } finally {
@@ -182,10 +215,7 @@ export default function SignUpPage() {
           <div>
             <p className="mb-2 text-sm font-medium">I’m joining as a…</p>
             <div className="grid grid-cols-2 gap-3">
-              {[
-                { value: "customer", title: "Couple", text: "Discover and book vendors" },
-                { value: "vendor", title: "Vendor", text: "List and manage services" },
-              ].map((option) => (
+              {roleOptions.map((option) => (
                 <button
                   key={option.value}
                   type="button"
@@ -295,11 +325,7 @@ export default function SignUpPage() {
               />
             </div>
             <div className="mt-2 grid gap-1 text-xs sm:grid-cols-3">
-              {[
-                ["length", "6+ characters"],
-                ["upper", "One uppercase"],
-                ["lower", "One lowercase"],
-              ].map(([key, label]) => (
+              {passwordRuleLabels.map(({ key, label }) => (
                 <span
                   key={key}
                   className={cn(
