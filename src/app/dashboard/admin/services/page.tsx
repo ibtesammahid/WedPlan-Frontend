@@ -26,15 +26,39 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { SERVICE_CATEGORIES } from "@/lib/constants";
 import { formatPrice } from "@/lib/utils";
+import type { ApiResponse, Service, ServiceStatus } from "@/types";
 
-const statusOptions = [
+type StatusFilter = "" | ServiceStatus;
+
+interface ListPagination {
+  page: number;
+  pages: number;
+  total: number;
+  limit?: number;
+}
+
+interface ServiceListResponse {
+  data?: Service[];
+  message?: string;
+  pagination?: ListPagination;
+}
+
+interface PaginationProps {
+  page: number;
+  pages: number;
+  total: number;
+  loading: boolean;
+  onChange: (page: number) => void;
+}
+
+const statusOptions: { value: StatusFilter; label: string }[] = [
   { value: "", label: "All statuses" },
   { value: "pending", label: "Pending" },
   { value: "approved", label: "Approved" },
   { value: "rejected", label: "Rejected" },
 ];
 
-function Pagination({ page, pages, total, loading, onChange }) {
+function Pagination({ page, pages, total, loading, onChange }: PaginationProps) {
   const totalPages = Math.max(1, pages || 1);
 
   return (
@@ -67,23 +91,23 @@ function Pagination({ page, pages, total, loading, onChange }) {
 export default function AdminServicesPage() {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState<StatusFilter>("");
   const [category, setCategory] = useState("");
   const [page, setPage] = useState(1);
 
-  const [services, setServices] = useState([]);
-  const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0 });
+  const [services, setServices] = useState<Service[]>([]);
+  const [pagination, setPagination] = useState<ListPagination>({ page: 1, pages: 1, total: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
   const [busyId, setBusyId] = useState("");
 
-  const [rejectTarget, setRejectTarget] = useState(null);
+  const [rejectTarget, setRejectTarget] = useState<Service | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [rejectError, setRejectError] = useState("");
   const [rejecting, setRejecting] = useState(false);
 
-  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState<Service | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   // Debounce the search box so we do not fire a request per keystroke.
@@ -111,11 +135,17 @@ export default function AdminServicesPage() {
     if (category) params.set("category", category);
 
     api(`/admin/services?${params.toString()}`)
-      .then((result) => {
+      .then((raw) => {
         if (!active) return;
 
+        const result = raw as ServiceListResponse;
         const nextServices = result.data ?? [];
-        const nextPagination = result.pagination ?? { page, limit: 10, total: 0, pages: 1 };
+        const nextPagination: ListPagination = result.pagination ?? {
+          page,
+          limit: 10,
+          total: 0,
+          pages: 1,
+        };
 
         setServices(nextServices);
         setPagination(nextPagination);
@@ -130,9 +160,9 @@ export default function AdminServicesPage() {
           }
         }
       })
-      .catch((err) => {
+      .catch((err: unknown) => {
         if (!active) return;
-        setError(err.message || "Could not load services.");
+        setError(err instanceof Error ? err.message : "Could not load services.");
         setServices([]);
         setPagination({ page: 1, pages: 1, total: 0 });
       })
@@ -155,7 +185,7 @@ export default function AdminServicesPage() {
     setVersion((value) => value + 1);
   }
 
-  function changePage(nextPage) {
+  function changePage(nextPage: number) {
     beginLoad();
     setPage(nextPage);
   }
@@ -169,17 +199,17 @@ export default function AdminServicesPage() {
     setPage(1);
   }
 
-  async function changeStatus(service, nextStatus) {
+  async function changeStatus(service: Service, nextStatus: ServiceStatus) {
     setBusyId(service.id);
     try {
-      const result = await api(`/admin/services/${service.id}/status`, {
+      const result = (await api(`/admin/services/${service.id}/status`, {
         method: "PATCH",
         body: { status: nextStatus },
-      });
+      })) as ApiResponse<unknown>;
       toast.success(result.message || `Service ${nextStatus}.`);
       reload();
     } catch (err) {
-      toast.error(err.message || "Could not update this service.");
+      toast.error(err instanceof Error ? err.message : "Could not update this service.");
     } finally {
       setBusyId("");
     }
@@ -199,16 +229,16 @@ export default function AdminServicesPage() {
     setBusyId(rejectTarget.id);
 
     try {
-      const result = await api(`/admin/services/${rejectTarget.id}/status`, {
+      const result = (await api(`/admin/services/${rejectTarget.id}/status`, {
         method: "PATCH",
         body: { status: "rejected", rejectionReason: reason },
-      });
+      })) as ApiResponse<unknown>;
       toast.success(result.message || "Service rejected.");
       setRejectTarget(null);
       setRejectReason("");
       reload();
     } catch (err) {
-      toast.error(err.message || "Could not reject this service.");
+      toast.error(err instanceof Error ? err.message : "Could not reject this service.");
     } finally {
       setRejecting(false);
       setBusyId("");
@@ -220,12 +250,14 @@ export default function AdminServicesPage() {
 
     setDeleting(true);
     try {
-      const result = await api(`/admin/services/${deleteTarget.id}`, { method: "DELETE" });
+      const result = (await api(`/admin/services/${deleteTarget.id}`, {
+        method: "DELETE",
+      })) as ApiResponse<unknown>;
       toast.success(result.message || "Service deleted.");
       setDeleteTarget(null);
       reload();
     } catch (err) {
-      toast.error(err.message || "Could not delete this service.");
+      toast.error(err instanceof Error ? err.message : "Could not delete this service.");
     } finally {
       setDeleting(false);
     }
@@ -255,7 +287,7 @@ export default function AdminServicesPage() {
           value={status}
           onChange={(event) => {
             beginLoad();
-            setStatus(event.target.value);
+            setStatus(event.target.value as StatusFilter);
             setPage(1);
           }}
           aria-label="Filter by status"
