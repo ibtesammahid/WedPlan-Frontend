@@ -13,9 +13,11 @@ import {
   User,
   Users,
   Utensils,
+  type LucideIcon,
+  type LucideProps,
 } from "lucide-react";
 
-const icons = {
+const icons: Record<string, LucideIcon> = {
   home: Home,
   sparkles: Sparkles,
   plus: Plus,
@@ -31,7 +33,11 @@ const icons = {
   shirt: Shirt,
 };
 
-export default function Icon({ name, ...props }) {
-  const Component = icons[name] ?? Circle;
+interface IconProps extends LucideProps {
+  name?: string;
+}
+
+export default function Icon({ name, ...props }: IconProps) {
+  const Component = name ? icons[name] ?? Circle : Circle;
   return <Component {...props} />;
 }

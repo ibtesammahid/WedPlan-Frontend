@@ -1,3 +1,4 @@
+import type { ButtonHTMLAttributes } from "react";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -17,13 +18,32 @@ const sizes = {
   icon: "size-10 p-0",
 };
 
-export function buttonClasses({ variant = "primary", size = "md", className } = {}) {
+type ButtonVariant = keyof typeof variants;
+type ButtonSize = keyof typeof sizes;
+
+interface ButtonClassOptions {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  className?: string;
+}
+
+export function buttonClasses({
+  variant = "primary",
+  size = "md",
+  className,
+}: ButtonClassOptions = {}): string {
   return cn(
     "inline-flex items-center justify-center gap-2 rounded-full font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose/40 disabled:pointer-events-none disabled:opacity-60",
     variants[variant],
     sizes[size],
     className,
   );
+}
+
+interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  loading?: boolean;
 }
 
 export default function Button({
@@ -34,7 +54,7 @@ export default function Button({
   disabled,
   children,
   ...props
-}) {
+}: ButtonProps) {
   return (
     <button
       className={buttonClasses({ variant, size, className })}

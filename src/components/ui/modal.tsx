@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -11,6 +11,18 @@ const sizes = {
   xl: "sm:max-w-4xl",
 };
 
+type ModalSize = keyof typeof sizes;
+
+interface ModalProps {
+  open: boolean;
+  onClose?: () => void;
+  title?: ReactNode;
+  description?: ReactNode;
+  children?: ReactNode;
+  footer?: ReactNode;
+  size?: ModalSize;
+}
+
 export default function Modal({
   open,
   onClose,
@@ -19,11 +31,11 @@ export default function Modal({
   children,
   footer,
   size = "md",
-}) {
+}: ModalProps) {
   useEffect(() => {
     if (!open) return;
 
-    const handleKey = (event) => {
+    const handleKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose?.();
     };
 

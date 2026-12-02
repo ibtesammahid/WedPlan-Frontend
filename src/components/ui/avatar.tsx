@@ -1,7 +1,16 @@
 import { cn, initials } from "@/lib/utils";
 
-export default function Avatar({ src, name = "", size = "md", className }) {
-  const sizes = {
+type AvatarSize = "sm" | "md" | "lg" | "xl";
+
+interface AvatarProps {
+  src?: string | null;
+  name?: string;
+  size?: AvatarSize;
+  className?: string;
+}
+
+export default function Avatar({ src, name = "", size = "md", className }: AvatarProps) {
+  const sizes: Record<AvatarSize, string> = {
     sm: "size-8 text-[11px]",
     md: "size-10 text-xs",
     lg: "size-14 text-sm",

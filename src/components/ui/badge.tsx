@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
 const tones = {
@@ -9,7 +10,13 @@ const tones = {
   ink: "border-ink/15 bg-ink text-cream",
 };
 
-export default function Badge({ tone = "neutral", className, children, ...props }) {
+type BadgeTone = keyof typeof tones;
+
+interface BadgeProps extends ComponentProps<"span"> {
+  tone?: BadgeTone;
+}
+
+export default function Badge({ tone = "neutral", className, children, ...props }: BadgeProps) {
   return (
     <span
       className={cn(

@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const tones = {
@@ -7,7 +9,17 @@ const tones = {
   ink: "bg-ink/5 text-ink",
 };
 
-export default function StatCard({ icon: Icon, label, value, hint, tone = "rose" }) {
+type StatTone = keyof typeof tones;
+
+interface StatCardProps {
+  icon?: LucideIcon;
+  label: ReactNode;
+  value?: ReactNode;
+  hint?: ReactNode;
+  tone?: StatTone;
+}
+
+export default function StatCard({ icon: Icon, label, value, hint, tone = "rose" }: StatCardProps) {
   return (
     <div className="rounded-2xl border border-line bg-white p-5">
       <div className="flex items-start justify-between gap-3">
