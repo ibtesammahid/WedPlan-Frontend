@@ -21,9 +21,16 @@ import Button, { buttonClasses } from "@/components/ui/button";
 import PageLoader from "@/components/ui/page-loader";
 import { api } from "@/lib/api";
 import { formatPrice } from "@/lib/utils";
+import type { CheckoutStatus } from "@/types";
 
 const POLL_INTERVAL = 3000;
 const MAX_ATTEMPTS = 10;
+
+type CheckoutPhase = "checking" | "success" | "failed" | "error" | "waiting";
+
+interface CheckoutStatusResponse {
+  data: CheckoutStatus;
+}
 
 function PaymentSuccessContent() {
   const searchParams = useSearchParams();
@@ -36,20 +43,22 @@ function PaymentSuccessContent() {
     refetchRef.current = refetch;
   }, [refetch]);
 
-  const [phase, setPhase] = useState("checking");
-  const [details, setDetails] = useState(null);
+  const [phase, setPhase] = useState<CheckoutPhase>("checking");
+  const [details, setDetails] = useState<CheckoutStatus | null>(null);
   const [error, setError] = useState("");
   const [attempts, setAttempts] = useState(0);
   const [refreshKey, setRefreshKey] = useState(0);
 
+  // TODO (Payment integration): This polls GET /subscriptions/checkout/:sessionId. Keep polling until your backend confirms the signed webhook marked the transaction successful.
   useEffect(() => {
     if (!sessionId) return;
 
+    const checkoutSessionId = sessionId;
     let cancelled = false;
-    let timer = null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
     let attempt = 0;
 
-    async function checkStatus() {
+    async function checkStatus(): Promise<void> {
       // Let the effect finish before updating state, which keeps React calm.
       await Promise.resolve();
       if (cancelled) return;
@@ -58,7 +67,9 @@ function PaymentSuccessContent() {
       setAttempts(attempt);
 
       try {
-        const result = await api(`/subscriptions/checkout/${sessionId}`);
+        const result = await api<CheckoutStatusResponse>(
+          `/subscriptions/checkout/${checkoutSessionId}`,
+        );
         if (cancelled) return;
 
         setDetails(result.data);
@@ -68,7 +79,9 @@ function PaymentSuccessContent() {
           setPhase("success");
           // Refresh the session so the premium badge appears across the site.
           const refresh = refetchRef.current?.();
-          if (refresh && typeof refresh.catch === "function") refresh.catch(() => {});
+          if (refresh && typeof (refresh as Promise<unknown>).catch === "function") {
+            (refresh as Promise<unknown>).catch(() => {});
+          }
           return;
         }
 
@@ -79,14 +92,16 @@ function PaymentSuccessContent() {
       } catch (err) {
         if (cancelled) return;
 
+        const apiError = err as { status?: number; message?: string };
+
         // A missing/forbidden session cannot be fixed by waiting.
-        if (err.status === 401 || err.status === 403 || err.status === 404) {
-          setError(err.message || "We could not find this payment session.");
+        if (apiError.status === 401 || apiError.status === 403 || apiError.status === 404) {
+          setError(apiError.message || "We could not find this payment session.");
           setPhase("error");
           return;
         }
 
-        setError(err.message || "We could not reach the payment server.");
+        setError(apiError.message || "We could not reach the payment server.");
       }
 
       if (cancelled) return;
@@ -106,7 +121,7 @@ function PaymentSuccessContent() {
     };
   }, [sessionId, refreshKey]);
 
-  function retry() {
+  function retry(): void {
     setPhase("checking");
     setDetails(null);
     setError("");

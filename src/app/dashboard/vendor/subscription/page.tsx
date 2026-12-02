@@ -21,6 +21,13 @@ import Button, { buttonClasses } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import EmptyState from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { User } from "@/types";
+
+interface CheckoutResponse {
+  data?: {
+    url?: string;
+  };
+}
 
 const PREMIUM_PRICE = 29;
 
@@ -38,7 +45,7 @@ const premiumFeatures = [
   "Everything included in the Free plan",
 ];
 
-const comparisonRows = [
+const comparisonRows: ReadonlyArray<readonly [string, string, string]> = [
   ["Active services", "Up to 3", "Unlimited"],
   ["Premium badge", "—", "Included"],
   ["Priority placement", "—", "Included"],
@@ -47,19 +54,22 @@ const comparisonRows = [
 ];
 
 export default function VendorSubscriptionPage() {
-  const { data: profile, loading, error, reload } = useApi("/users/me");
+  const { data, loading, error, reload } = useApi<User>("/users/me");
+  const profile = data;
   const [checkingOut, setCheckingOut] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
 
   const plan = profile?.subscriptionPlan ?? "free";
   const isPremium = plan === "premium";
 
-  async function startCheckout() {
+  // TODO (Payment integration): POST /subscriptions/checkout creates a Stripe Checkout session in the Express backend. Replace this call with your own payment provider if needed.
+  // TODO (Payment integration): Premium is activated only by the verified Stripe webhook, never by this redirect.
+  async function startCheckout(): Promise<void> {
     setCheckingOut(true);
     setCheckoutError("");
 
     try {
-      const result = await api("/subscriptions/checkout", { method: "POST" });
+      const result = await api<CheckoutResponse>("/subscriptions/checkout", { method: "POST" });
       const url = result?.data?.url;
 
       if (!url) {
@@ -69,9 +79,10 @@ export default function VendorSubscriptionPage() {
       // Hand the vendor over to Stripe's secure hosted checkout.
       window.location.href = url;
     } catch (err) {
-      const message = err.message || "Could not start checkout.";
+      const apiError = err as { message?: string; status?: number };
+      const message = apiError.message || "Could not start checkout.";
       const hint =
-        err.status === 503
+        apiError.status === 503
           ? `${message} Stripe is not configured on this environment yet — ask the site admin to add the Stripe keys.`
           : message;
 
@@ -79,7 +90,7 @@ export default function VendorSubscriptionPage() {
       toast.error(message);
       setCheckingOut(false);
 
-      if (err.status === 400) {
+      if (apiError.status === 400) {
         // The server says this vendor is already premium; refresh the card.
         await reload();
       }
@@ -147,7 +158,7 @@ export default function VendorSubscriptionPage() {
                   Premium expires
                 </p>
                 <p className="mt-1 font-display text-2xl">
-                  {formatDate(profile.subscriptionExpiresAt)}
+                  {formatDate(profile.subscriptionExpiresAt ?? "")}
                 </p>
                 <p className="mt-1 text-xs text-[#7d5f1f]">
                   Premium lasts 30 days from each confirmed payment. There is no automatic renewal.
@@ -225,7 +236,7 @@ export default function VendorSubscriptionPage() {
                     <BadgeCheck className="size-4" /> You are already on Premium
                   </p>
                   <p className="mt-1 text-xs">
-                    Enjoy unlimited listings until {formatDate(profile.subscriptionExpiresAt)}.
+                    Enjoy unlimited listings until {formatDate(profile.subscriptionExpiresAt ?? "")}.
                   </p>
                 </div>
               ) : (
