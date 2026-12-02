@@ -23,21 +23,45 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/components/providers";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
+import type { ApiResponse, Role, User } from "@/types";
 
-const roleOptions = [
+type RoleFilter = "" | Role;
+
+interface ListPagination {
+  page: number;
+  pages: number;
+  total: number;
+  limit?: number;
+}
+
+interface UserListResponse {
+  data?: User[];
+  message?: string;
+  pagination?: ListPagination;
+}
+
+interface PaginationProps {
+  page: number;
+  pages: number;
+  total: number;
+  loading: boolean;
+  onChange: (page: number) => void;
+}
+
+const roleOptions: { value: RoleFilter; label: string }[] = [
   { value: "", label: "All roles" },
   { value: "customer", label: "Customers" },
   { value: "vendor", label: "Vendors" },
   { value: "admin", label: "Admins" },
 ];
 
-const roleTones = {
+const roleTones: Record<Role, "ink" | "rose" | "sage"> = {
   admin: "ink",
   vendor: "rose",
   customer: "sage",
 };
 
-function Pagination({ page, pages, total, loading, onChange }) {
+function Pagination({ page, pages, total, loading, onChange }: PaginationProps) {
   const totalPages = Math.max(1, pages || 1);
 
   return (
@@ -72,15 +96,15 @@ export default function AdminUsersPage() {
 
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [role, setRole] = useState("");
+  const [role, setRole] = useState<RoleFilter>("");
   const [page, setPage] = useState(1);
-  const [users, setUsers] = useState([]);
-  const [pagination, setPagination] = useState({ page: 1, pages: 1, total: 0 });
+  const [users, setUsers] = useState<User[]>([]);
+  const [pagination, setPagination] = useState<ListPagination>({ page: 1, pages: 1, total: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
 
-  const [blockTarget, setBlockTarget] = useState(null);
+  const [blockTarget, setBlockTarget] = useState<User | null>(null);
   const [saving, setSaving] = useState(false);
 
   // Wait until typing stops before fetching again.
@@ -106,14 +130,15 @@ export default function AdminUsersPage() {
     if (role) params.set("role", role);
 
     api(`/admin/users?${params.toString()}`)
-      .then((result) => {
+      .then((raw) => {
         if (!active) return;
+        const result = raw as UserListResponse;
         setUsers(result.data ?? []);
         setPagination(result.pagination ?? { page, limit: 10, total: 0, pages: 1 });
       })
-      .catch((err) => {
+      .catch((err: unknown) => {
         if (!active) return;
-        setError(err.message || "Could not load users.");
+        setError(err instanceof Error ? err.message : "Could not load users.");
         setUsers([]);
         setPagination({ page: 1, pages: 1, total: 0 });
       })
@@ -136,7 +161,7 @@ export default function AdminUsersPage() {
     setVersion((value) => value + 1);
   }
 
-  function changePage(nextPage) {
+  function changePage(nextPage: number) {
     beginLoad();
     setPage(nextPage);
   }
@@ -156,15 +181,15 @@ export default function AdminUsersPage() {
     const nextBlocked = !blockTarget.isBlocked;
 
     try {
-      const result = await api(`/admin/users/${blockTarget.id}/block`, {
+      const result = (await api(`/admin/users/${blockTarget.id}/block`, {
         method: "PATCH",
         body: { isBlocked: nextBlocked },
-      });
+      })) as ApiResponse<unknown>;
       toast.success(result.message || (nextBlocked ? "User blocked." : "User unblocked."));
       setBlockTarget(null);
       reload();
     } catch (err) {
-      toast.error(err.message || "Could not update this user.");
+      toast.error(err instanceof Error ? err.message : "Could not update this user.");
     } finally {
       setSaving(false);
     }
@@ -194,7 +219,7 @@ export default function AdminUsersPage() {
           value={role}
           onChange={(event) => {
             beginLoad();
-            setRole(event.target.value);
+            setRole(event.target.value as RoleFilter);
             setPage(1);
           }}
           aria-label="Filter by role"
