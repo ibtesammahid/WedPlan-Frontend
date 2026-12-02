@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { ChangeEvent, FormEvent } from "react";
 import Link from "next/link";
 import {
   BadgeCheck,
@@ -24,17 +25,40 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import EmptyState from "@/components/ui/empty-state";
 import { Field, Input } from "@/components/ui/input";
 import PageLoader from "@/components/ui/page-loader";
+import type { ApiResponse, User } from "@/types";
 
-function ProfileForm({ profile, user, onSaved, refetch }) {
-  const [form, setForm] = useState({
+type ProfileField = "name" | "businessName" | "image";
+
+interface ProfileFormState {
+  name: string;
+  businessName: string;
+  image: string;
+}
+
+interface ProfileErrors {
+  name?: string;
+  businessName?: string;
+  image?: string;
+  form?: string;
+}
+
+interface ProfileFormProps {
+  profile: User;
+  user: User | null;
+  onSaved: (user: User) => void;
+  refetch: () => Promise<unknown> | void;
+}
+
+function ProfileForm({ profile, user, onSaved, refetch }: ProfileFormProps) {
+  const [form, setForm] = useState<ProfileFormState>({
     name: profile.name || "",
     businessName: profile.businessName || "",
     image: profile.image || "",
   });
   const [preview, setPreview] = useState(profile.image || "");
-  const [imageFile, setImageFile] = useState(null);
+  const [imageFile, setImageFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
-  const [errors, setErrors] = useState({});
+  const [errors, setErrors] = useState<ProfileErrors>({});
 
   const role = profile.role || user?.role || "customer";
   const isVendor = role === "vendor";
@@ -43,14 +67,14 @@ function ProfileForm({ profile, user, onSaved, refetch }) {
   const email = profile.email || user?.email || "";
   const memberSince = profile.createdAt || user?.createdAt;
 
-  function updateField(field, value) {
+  function updateField(field: ProfileField, value: string) {
     setForm((current) => ({ ...current, [field]: value }));
     if (errors[field] || errors.form) {
       setErrors((current) => ({ ...current, [field]: "", form: "" }));
     }
   }
 
-  function handleFileChange(event) {
+  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
 
@@ -88,7 +112,7 @@ function ProfileForm({ profile, user, onSaved, refetch }) {
     setErrors({});
   }
 
-  async function handleSubmit(event) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const name = form.name.trim();
@@ -106,12 +130,12 @@ function ProfileForm({ profile, user, onSaved, refetch }) {
         image = await uploadImage(imageFile);
       }
 
-      const body = { name, image };
+      const body: { name: string; image: string; businessName?: string } = { name, image };
       if (isVendor) {
         body.businessName = form.businessName.trim();
       }
 
-      const result = await api("/users/me", { method: "PATCH", body });
+      const result = (await api("/users/me", { method: "PATCH", body })) as ApiResponse<User>;
       const updated = result.data;
 
       setForm({
@@ -126,7 +150,7 @@ function ProfileForm({ profile, user, onSaved, refetch }) {
       toast.success("Your profile has been updated.");
       await refetch();
     } catch (err) {
-      const message = err.message || "Could not save your profile.";
+      const message = err instanceof Error ? err.message : "Could not save your profile.";
       setErrors({ form: message });
       toast.error(message);
     } finally {
@@ -146,7 +170,7 @@ function ProfileForm({ profile, user, onSaved, refetch }) {
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-6">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-              <Avatar src={preview} name={form.name || user?.name} size="xl" />
+              <Avatar src={preview} name={form.name || user?.name || ""} size="xl" />
               <div>
                 <div className="flex flex-wrap gap-2">
                   <label
@@ -370,7 +394,7 @@ function ProfileForm({ profile, user, onSaved, refetch }) {
 
 export default function ProfileSettingsPage() {
   const { user, refetch } = useAuth();
-  const { data, error, reload, setData } = useApi("/users/me");
+  const { data, error, reload, setData } = useApi<User>("/users/me");
 
   if (!data) {
     return (
