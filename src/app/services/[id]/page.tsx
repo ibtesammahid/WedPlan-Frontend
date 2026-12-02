@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { motion } from "motion/react";
@@ -22,23 +22,36 @@ import Avatar from "@/components/ui/avatar";
 import Badge from "@/components/ui/badge";
 import Button, { buttonClasses } from "@/components/ui/button";
 import EmptyState from "@/components/ui/empty-state";
-import { Field, Input, Select, Textarea } from "@/components/ui/input";
+import { Field, Input, Textarea } from "@/components/ui/input";
 import PageLoader from "@/components/ui/page-loader";
 import { api } from "@/lib/api";
 import { STATUS_STYLES } from "@/lib/constants";
 import { formatDate, formatPrice, titleCase } from "@/lib/utils";
+import type { ApiResponse, Service, User } from "@/types";
+
+interface BookingForm {
+  eventDate: string;
+  eventLocation: string;
+  message: string;
+}
+
+type VendorWithBadge = User & { premium?: boolean };
 
 function ServiceDetails() {
-  const params = useParams();
+  const params = useParams<{ id: string }>();
   const id = params?.id;
   const { user } = useAuth();
 
-  const [service, setService] = useState(null);
+  const [service, setService] = useState<Service | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [activeImage, setActiveImage] = useState(0);
 
-  const [booking, setBooking] = useState({ eventDate: "", eventLocation: "", message: "" });
+  const [booking, setBooking] = useState<BookingForm>({
+    eventDate: "",
+    eventLocation: "",
+    message: "",
+  });
   const [submitting, setSubmitting] = useState(false);
   const [bookingError, setBookingError] = useState("");
 
@@ -50,7 +63,7 @@ function ServiceDetails() {
       setLoading(true);
       setError("");
 
-      api(`/services/${id}`)
+      api<ApiResponse<Service>>(`/services/${id}`)
         .then((result) => {
           if (active) {
             setService(result.data);
@@ -58,7 +71,11 @@ function ServiceDetails() {
           }
         })
         .catch((err) => {
-          if (active) setError(err.message || "Could not load this service.");
+          if (active) {
+            setError(
+              (err instanceof Error ? err.message : "") || "Could not load this service.",
+            );
+          }
         })
         .finally(() => {
           if (active) setLoading(false);
@@ -71,7 +88,7 @@ function ServiceDetails() {
     };
   }, [id]);
 
-  async function submitBooking(event) {
+  async function submitBooking(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBookingError("");
 
@@ -79,6 +96,8 @@ function ServiceDetails() {
       setBookingError("Choose your event date and add the event location.");
       return;
     }
+
+    if (!service) return;
 
     setSubmitting(true);
     try {
@@ -89,7 +108,9 @@ function ServiceDetails() {
       toast.success("Booking request sent! The vendor will respond soon.");
       setBooking({ eventDate: "", eventLocation: "", message: "" });
     } catch (err) {
-      const message = err.message || "Could not send your booking request.";
+      const message =
+        (err instanceof Error ? err.message : "") ||
+        "Could not send your booking request.";
       setBookingError(message);
       toast.error(message);
     } finally {
@@ -116,7 +137,9 @@ function ServiceDetails() {
     );
   }
 
-  const vendor = service.vendor ?? {};
+  if (!user) return <PageLoader label="Checking your session…" />;
+
+  const vendor: Partial<VendorWithBadge> = service.vendor ?? {};
   const isOwner = String(service.vendorId) === user.id;
   const canBook = user.role === "customer" && !isOwner;
   const today = new Date().toISOString().split("T")[0];
