@@ -25,8 +25,11 @@ import Modal from "@/components/ui/modal";
 import StatCard from "@/components/ui/stat-card";
 import StatusBadge from "@/components/ui/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { Booking, BookingStatus } from "@/types";
 
-const tabs = [
+type BookingTab = "all" | BookingStatus;
+
+const tabs: ReadonlyArray<{ key: BookingTab; label: string }> = [
   { key: "all", label: "All" },
   { key: "pending", label: "Pending" },
   { key: "accepted", label: "Accepted" },
@@ -34,19 +37,19 @@ const tabs = [
   { key: "cancelled", label: "Cancelled" },
 ];
 
-function countByStatus(bookings, status) {
+function countByStatus(bookings: Booking[], status: BookingStatus): number {
   return bookings.filter((booking) => booking.status === status).length;
 }
 
 export default function VendorRequestsPage() {
-  const { data, loading, error, reload } = useApi("/bookings/vendor");
-  const [tab, setTab] = useState("all");
+  const { data, loading, error, reload } = useApi<Booking[]>("/bookings/vendor");
+  const [tab, setTab] = useState<BookingTab>("all");
   const [busyId, setBusyId] = useState("");
   const [busyStatus, setBusyStatus] = useState("");
-  const [rejectTarget, setRejectTarget] = useState(null);
+  const [rejectTarget, setRejectTarget] = useState<Booking | null>(null);
 
   const bookings = data ?? [];
-  const counts = {
+  const counts: Record<BookingTab, number> = {
     all: bookings.length,
     pending: countByStatus(bookings, "pending"),
     accepted: countByStatus(bookings, "accepted"),
@@ -56,7 +59,10 @@ export default function VendorRequestsPage() {
   const filtered =
     tab === "all" ? bookings : bookings.filter((booking) => booking.status === tab);
 
-  async function updateStatus(booking, status) {
+  async function updateStatus(
+    booking: Booking | null,
+    status: "accepted" | "rejected",
+  ): Promise<void> {
     if (!booking) return;
 
     setBusyId(booking.id);
@@ -75,7 +81,8 @@ export default function VendorRequestsPage() {
       if (status === "rejected") setRejectTarget(null);
       await reload();
     } catch (err) {
-      toast.error(err.message || "Could not update this request.");
+      const message = err instanceof Error ? err.message : "Could not update this request.";
+      toast.error(message);
     } finally {
       setBusyId("");
       setBusyStatus("");
@@ -221,7 +228,7 @@ export default function VendorRequestsPage() {
 
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                 <p className="text-xs text-ink-soft">
-                  Requested {formatDateTime(booking.createdAt)}
+                  Requested {formatDateTime(booking.createdAt ?? "")}
                 </p>
 
                 {booking.status === "pending" ? (
