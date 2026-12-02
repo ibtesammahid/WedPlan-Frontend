@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { motion } from "motion/react";
+import { motion, type Variants } from "motion/react";
 import {
   ArrowRight,
   BadgeCheck,
@@ -22,13 +22,14 @@ import Icon from "@/components/ui/icon";
 import { buttonClasses } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { SERVICE_CATEGORIES } from "@/lib/constants";
+import type { ApiListResponse, Service } from "@/types";
 
-const fadeUp = {
+const fadeUp: Variants = {
   hidden: { opacity: 0, y: 26 },
   visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: "easeOut" } },
 };
 
-const stagger = {
+const stagger: Variants = {
   hidden: {},
   visible: { transition: { staggerChildren: 0.1 } },
 };
@@ -99,13 +100,13 @@ const testimonials = [
 ];
 
 export default function HomePage() {
-  const [services, setServices] = useState([]);
+  const [services, setServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
 
-    api("/services?limit=6&sort=newest")
+    api<ApiListResponse<Service>>("/services?limit=6&sort=newest")
       .then((result) => {
         if (active) setServices(result.data ?? []);
       })

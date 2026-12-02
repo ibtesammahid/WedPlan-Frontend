@@ -4,11 +4,26 @@ import Link from "next/link";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { buttonClasses } from "@/components/ui/button";
 
+interface GlobalErrorProps {
+  error: unknown;
+  reset: () => void;
+}
+
+function getDigest(error: unknown): string | undefined {
+  if (typeof error !== "object" || error === null || !("digest" in error)) return undefined;
+  const digest = error.digest;
+  if (typeof digest === "string") return digest;
+  if (typeof digest === "number") return String(digest);
+  return undefined;
+}
+
 /**
  * Next.js error boundary for the whole site.
  * It is a client component so it can offer a retry button.
  */
-export default function GlobalError({ error, reset }) {
+export default function GlobalError({ error, reset }: GlobalErrorProps) {
+  const digest = getDigest(error);
+
   return (
     <main className="container-page flex min-h-[65vh] flex-col items-center justify-center py-20 text-center">
       <span className="grid size-16 place-items-center rounded-full bg-rose-light text-rose-dark">
@@ -21,8 +36,8 @@ export default function GlobalError({ error, reset }) {
       <p className="mt-3 max-w-md text-sm leading-relaxed text-ink-soft">
         The page could not be loaded right now. Please try again, or head back home while we
         sort it out.
-        {error?.digest ? (
-          <span className="mt-2 block text-[11px] text-ink-soft/60">Reference: {error.digest}</span>
+        {digest ? (
+          <span className="mt-2 block text-[11px] text-ink-soft/60">Reference: {digest}</span>
         ) : null}
       </p>
       <div className="mt-8 flex flex-wrap justify-center gap-3">

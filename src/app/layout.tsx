@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import { Inter, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import Providers from "@/components/providers";
@@ -16,7 +18,7 @@ const playfair = Playfair_Display({
   display: "swap",
 });
 
-export const metadata = {
+export const metadata: Metadata = {
   title: {
     default: "WedPlan · Wedding Planning Platform",
     template: "%s · WedPlan",
@@ -25,7 +27,11 @@ export const metadata = {
     "Discover trusted wedding vendors, compare services, request bookings and plan every detail in one place.",
 };
 
-export default function RootLayout({ children }) {
+interface RootLayoutProps {
+  children: ReactNode;
+}
+
+export default function RootLayout({ children }: RootLayoutProps) {
   return (
     <html lang="en" className={`${inter.variable} ${playfair.variable}`}>
       <body className="flex min-h-dvh flex-col">
