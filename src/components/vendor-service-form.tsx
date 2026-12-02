@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ImagePlus, Link2, UploadCloud, X } from "lucide-react";
@@ -13,11 +13,28 @@ import Button, { buttonClasses } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import StatusBadge from "@/components/ui/status-badge";
+import type { ApiResponse, Service } from "@/types";
 
 const MAX_IMAGES = 6;
 
+interface ServiceForm {
+  serviceName: string;
+  category: string;
+  description: string;
+  price: string;
+  location: string;
+  images: string[];
+}
+
+type ServiceFormErrors = Partial<Record<keyof ServiceForm, string>>;
+
+interface VendorServiceFormProps {
+  initialService?: Service | null;
+  mode?: "create" | "edit";
+}
+
 /** Only accept normal web links, so the backend validation cannot surprise us. */
-function isValidUrl(value) {
+function isValidUrl(value: string): boolean {
   try {
     const url = new URL(value);
     return url.protocol === "http:" || url.protocol === "https:";
@@ -26,7 +43,7 @@ function isValidUrl(value) {
   }
 }
 
-function buildInitialForm(service) {
+function buildInitialForm(service: Service | null): ServiceForm {
   return {
     serviceName: service?.serviceName ?? "",
     category: service?.category ?? "",
@@ -38,8 +55,8 @@ function buildInitialForm(service) {
   };
 }
 
-function validate(form) {
-  const errors = {};
+function validate(form: ServiceForm): ServiceFormErrors {
+  const errors: ServiceFormErrors = {};
 
   if (form.serviceName.trim().length < 3) {
     errors.serviceName = "Service name must be at least 3 characters.";
@@ -76,12 +93,15 @@ function validate(form) {
   return errors;
 }
 
-export default function VendorServiceForm({ initialService = null, mode = "create" }) {
+export default function VendorServiceForm({
+  initialService = null,
+  mode = "create",
+}: VendorServiceFormProps) {
   const router = useRouter();
-  const fileInputRef = useRef(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [form, setForm] = useState(() => buildInitialForm(initialService));
-  const [errors, setErrors] = useState({});
+  const [form, setForm] = useState<ServiceForm>(() => buildInitialForm(initialService));
+  const [errors, setErrors] = useState<ServiceFormErrors>({});
   const [formError, setFormError] = useState("");
   const [imageUrl, setImageUrl] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -90,12 +110,12 @@ export default function VendorServiceForm({ initialService = null, mode = "creat
   const isEdit = mode === "edit";
   const isFull = form.images.length >= MAX_IMAGES;
 
-  function update(field, value) {
+  function update<Field extends keyof ServiceForm>(field: Field, value: ServiceForm[Field]) {
     setForm((current) => ({ ...current, [field]: value }));
     setErrors((current) => ({ ...current, [field]: "" }));
   }
 
-  function addImage(url) {
+  function addImage(url: string) {
     const clean = url.trim();
     if (!clean) return;
 
@@ -121,14 +141,14 @@ export default function VendorServiceForm({ initialService = null, mode = "creat
     setImageUrl("");
   }
 
-  function removeImage(index) {
+  function removeImage(index: number) {
     setForm((current) => ({
       ...current,
       images: current.images.filter((_, imageIndex) => imageIndex !== index),
     }));
   }
 
-  async function handleUpload(event) {
+  async function handleUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = ""; // allow choosing the same file again later
 
@@ -151,13 +171,16 @@ export default function VendorServiceForm({ initialService = null, mode = "creat
       toast.success("Image uploaded.");
     } catch (err) {
       // Image hosting may not be configured in local development.
-      toast.error(err.message || "Image upload failed. You can paste an image URL instead.");
+      toast.error(
+        (err instanceof Error ? err.message : "") ||
+          "Image upload failed. You can paste an image URL instead.",
+      );
     } finally {
       setUploading(false);
     }
   }
 
-  async function handleSubmit(event) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFormError("");
 
@@ -181,15 +204,20 @@ export default function VendorServiceForm({ initialService = null, mode = "creat
     setSubmitting(true);
     try {
       if (isEdit) {
-        await api(`/services/${initialService.id}`, { method: "PATCH", body: payload });
+        if (!initialService) throw new Error("Missing service to edit.");
+        await api<ApiResponse<Service>>(`/services/${initialService.id}`, {
+          method: "PATCH",
+          body: payload,
+        });
         toast.success("Service updated.");
       } else {
-        await api("/services", { method: "POST", body: payload });
+        await api<ApiResponse<Service>>("/services", { method: "POST", body: payload });
         toast.success("Submitted for review.");
       }
       router.push("/dashboard/vendor/services");
     } catch (err) {
-      const message = err.message || "Could not save this service.";
+      const message =
+        (err instanceof Error ? err.message : "") || "Could not save this service.";
       setFormError(message);
       toast.error(message);
     } finally {

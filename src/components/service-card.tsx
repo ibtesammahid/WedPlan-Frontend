@@ -3,9 +3,17 @@ import { BadgeCheck, MapPin, Star } from "lucide-react";
 import Avatar from "@/components/ui/avatar";
 import { buttonClasses } from "@/components/ui/button";
 import { formatPrice } from "@/lib/utils";
+import type { Service, User } from "@/types";
 
-export default function ServiceCard({ service, index = 0 }) {
-  const vendor = service.vendor ?? {};
+type VendorWithBadge = User & { premium?: boolean };
+
+interface ServiceCardProps {
+  service: Service;
+  index?: number;
+}
+
+export default function ServiceCard({ service, index = 0 }: ServiceCardProps) {
+  const vendor: Partial<VendorWithBadge> = service.vendor ?? {};
   const cover = service.images?.[0];
 
   return (
