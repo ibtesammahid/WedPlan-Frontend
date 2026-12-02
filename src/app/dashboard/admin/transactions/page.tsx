@@ -19,9 +19,14 @@ import EmptyState from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useApi } from "@/hooks/use-api";
 import { formatDateTime } from "@/lib/utils";
+import type { Transaction } from "@/types";
+
+interface AdminTransaction extends Omit<Transaction, "sessionId"> {
+  stripeSessionId?: string | null;
+}
 
 /** Show the full amount using the currency stored on the transaction. */
-function formatAmount(amount, currency = "usd") {
+function formatAmount(amount: number | null | undefined, currency = "usd") {
   const value = Number(amount) || 0;
   const code = String(currency || "usd").toUpperCase();
 
@@ -35,14 +40,14 @@ function formatAmount(amount, currency = "usd") {
   }
 }
 
-function shortId(value) {
+function shortId(value: string | null | undefined) {
   if (!value) return "—";
   if (value.length <= 14) return value;
   return `${value.slice(0, 8)}…${value.slice(-4)}`;
 }
 
 export default function AdminTransactionsPage() {
-  const { data, loading, error, reload } = useApi("/admin/transactions");
+  const { data, loading, error, reload } = useApi<AdminTransaction[]>("/admin/transactions");
   const transactions = data ?? [];
 
   const successful = transactions.filter((transaction) => transaction.status === "success");
@@ -54,7 +59,7 @@ export default function AdminTransactionsPage() {
     (transaction) => transaction.plan === "premium",
   ).length;
 
-  async function copySessionId(value) {
+  async function copySessionId(value: string) {
     if (!value) return;
 
     try {
@@ -155,70 +160,74 @@ export default function AdminTransactionsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {transactions.map((transaction) => (
-                    <tr key={transaction.id} className="border-t border-line align-middle">
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-3">
-                          <Avatar
-                            src={transaction.vendor?.image}
-                            name={transaction.vendor?.name}
-                            size="sm"
-                          />
-                          <div className="min-w-0">
-                            <p className="truncate font-medium">
-                              {transaction.vendor?.businessName ||
-                                transaction.vendor?.name ||
-                                "Vendor"}
-                            </p>
-                            <p className="truncate text-xs text-ink-soft">
-                              {transaction.vendor?.email || transaction.vendor?.name || "—"}
-                            </p>
+                  {transactions.map((transaction) => {
+                    const sessionId = transaction.stripeSessionId;
+
+                    return (
+                      <tr key={transaction.id} className="border-t border-line align-middle">
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-3">
+                            <Avatar
+                              src={transaction.vendor?.image}
+                              name={transaction.vendor?.name}
+                              size="sm"
+                            />
+                            <div className="min-w-0">
+                              <p className="truncate font-medium">
+                                {transaction.vendor?.businessName ||
+                                  transaction.vendor?.name ||
+                                  "Vendor"}
+                              </p>
+                              <p className="truncate text-xs text-ink-soft">
+                                {transaction.vendor?.email || transaction.vendor?.name || "—"}
+                              </p>
+                            </div>
                           </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <Badge
-                          tone={transaction.plan === "premium" ? "gold" : "neutral"}
-                          className="capitalize"
-                        >
-                          {transaction.plan || "free"}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3 font-medium">
-                        {formatAmount(transaction.amount, transaction.currency)}
-                        <span className="ml-1 text-[10px] uppercase tracking-wide text-ink-soft">
-                          {transaction.currency || "usd"}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <StatusBadge status={transaction.status} />
-                      </td>
-                      <td className="px-4 py-3 text-xs text-ink-soft">
-                        {formatDateTime(transaction.createdAt)}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-1.5">
-                          <code
-                            title={transaction.stripeSessionId || undefined}
-                            className="rounded-md bg-cream px-2 py-1 font-mono text-[11px] text-ink-soft"
+                        </td>
+                        <td className="px-4 py-3">
+                          <Badge
+                            tone={transaction.plan === "premium" ? "gold" : "neutral"}
+                            className="capitalize"
                           >
-                            {shortId(transaction.stripeSessionId)}
-                          </code>
-                          {transaction.stripeSessionId && (
-                            <button
-                              type="button"
-                              onClick={() => copySessionId(transaction.stripeSessionId)}
-                              className="grid size-7 place-items-center rounded-md text-ink-soft transition hover:bg-cream-dark hover:text-ink"
-                              aria-label="Copy Stripe session ID"
-                              title="Copy Stripe session ID"
+                            {transaction.plan || "free"}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3 font-medium">
+                          {formatAmount(transaction.amount, transaction.currency)}
+                          <span className="ml-1 text-[10px] uppercase tracking-wide text-ink-soft">
+                            {transaction.currency || "usd"}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <StatusBadge status={transaction.status} />
+                        </td>
+                        <td className="px-4 py-3 text-xs text-ink-soft">
+                          {formatDateTime(transaction.createdAt)}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-1.5">
+                            <code
+                              title={sessionId || undefined}
+                              className="rounded-md bg-cream px-2 py-1 font-mono text-[11px] text-ink-soft"
                             >
-                              <Copy className="size-3.5" />
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                              {shortId(sessionId)}
+                            </code>
+                            {sessionId && (
+                              <button
+                                type="button"
+                                onClick={() => copySessionId(sessionId)}
+                                className="grid size-7 place-items-center rounded-md text-ink-soft transition hover:bg-cream-dark hover:text-ink"
+                                aria-label="Copy Stripe session ID"
+                                title="Copy Stripe session ID"
+                              >
+                                <Copy className="size-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
