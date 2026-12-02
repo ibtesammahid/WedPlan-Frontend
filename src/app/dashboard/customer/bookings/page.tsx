@@ -20,8 +20,11 @@ import EmptyState from "@/components/ui/empty-state";
 import Modal from "@/components/ui/modal";
 import { Skeleton } from "@/components/ui/skeleton";
 import StatusBadge from "@/components/ui/status-badge";
+import type { Booking, BookingStatus } from "@/types";
 
-const TABS = [
+type TabKey = "all" | BookingStatus;
+
+const TABS: { key: TabKey; label: string }[] = [
   { key: "all", label: "All" },
   { key: "pending", label: "Pending" },
   { key: "accepted", label: "Accepted" },
@@ -30,14 +33,14 @@ const TABS = [
 ];
 
 export default function CustomerBookingsPage() {
-  const { data, loading, error, reload } = useApi("/bookings/mine");
-  const [tab, setTab] = useState("all");
-  const [cancelTarget, setCancelTarget] = useState(null);
+  const { data, loading, error, reload } = useApi<Booking[]>("/bookings/mine");
+  const [tab, setTab] = useState<TabKey>("all");
+  const [cancelTarget, setCancelTarget] = useState<Booking | null>(null);
   const [cancelling, setCancelling] = useState(false);
 
   const bookingList = data ?? [];
 
-  const counts = {
+  const counts: Record<TabKey, number> = {
     all: bookingList.length,
     pending: bookingList.filter((booking) => booking.status === "pending").length,
     accepted: bookingList.filter((booking) => booking.status === "accepted").length,
@@ -46,7 +49,7 @@ export default function CustomerBookingsPage() {
   };
 
   const sortedBookings = [...bookingList].sort(
-    (a, b) => new Date(b.createdAt) - new Date(a.createdAt),
+    (a, b) => new Date(b.createdAt as string).getTime() - new Date(a.createdAt as string).getTime(),
   );
   const filteredBookings =
     tab === "all" ? sortedBookings : sortedBookings.filter((booking) => booking.status === tab);
@@ -61,7 +64,7 @@ export default function CustomerBookingsPage() {
       setCancelTarget(null);
       await reload();
     } catch (err) {
-      toast.error(err.message || "Could not cancel this request.");
+      toast.error(err instanceof Error ? err.message : "Could not cancel this request.");
     } finally {
       setCancelling(false);
     }

@@ -22,14 +22,21 @@ import EmptyState from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useApi } from "@/hooks/use-api";
 import { formatDate } from "@/lib/utils";
+import type { Booking, Service } from "@/types";
 
-function localDateKey(date = new Date()) {
+function localDateKey(date: Date = new Date()) {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-function ServiceThumb({ service, className = "size-14" }) {
+function ServiceThumb({
+  service,
+  className = "size-14",
+}: {
+  service?: Service | null;
+  className?: string;
+}) {
   return (
     <div className={`shrink-0 overflow-hidden rounded-xl bg-cream-dark ${className}`}>
       {service?.images?.[0] ? (
@@ -50,8 +57,8 @@ function ServiceThumb({ service, className = "size-14" }) {
 
 export default function CustomerOverviewPage() {
   const { user } = useAuth();
-  const bookings = useApi("/bookings/mine");
-  const featured = useApi("/services?limit=3&sort=newest");
+  const bookings = useApi<Booking[]>("/bookings/mine");
+  const featured = useApi<Service[]>("/services?limit=3&sort=newest");
 
   const firstName = user?.name?.split(" ")[0] || "there";
   const bookingList = bookings.data ?? [];
@@ -64,12 +71,14 @@ export default function CustomerOverviewPage() {
 
   const upcomingBookings = acceptedBookings
     .filter((booking) => booking.eventDate && String(booking.eventDate).slice(0, 10) >= today)
-    .sort((a, b) => new Date(a.eventDate) - new Date(b.eventDate));
+    .sort((a, b) => new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime());
 
   const nextEvent = upcomingBookings[0] ?? null;
 
   const recentBookings = [...bookingList]
-    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+    .sort(
+      (a, b) => new Date(b.createdAt as string).getTime() - new Date(a.createdAt as string).getTime(),
+    )
     .slice(0, 4);
 
   if (bookings.loading || featured.loading) {
