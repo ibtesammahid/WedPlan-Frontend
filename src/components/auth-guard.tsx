@@ -1,23 +1,29 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { LogOut, ShieldAlert } from "lucide-react";
 import { useAuth } from "@/components/providers";
 import PageLoader from "@/components/ui/page-loader";
+import type { Role } from "@/types";
+
+interface RequireAuthProps {
+  children: ReactNode;
+  roles?: Role[];
+}
 
 /**
  * Client-side route guard. The Express API also verifies roles and blocked
  * status on every request, so this is only the UX layer.
  */
-export default function RequireAuth({ children, roles }) {
+export default function RequireAuth({ children, roles }: RequireAuthProps) {
   const { user, isPending, signOut } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
 
   const role = user?.role;
   const blocked = Boolean(user?.isBlocked);
-  const wrongRole = Boolean(user && roles && !roles.includes(role));
+  const wrongRole = Boolean(user && roles && (!role || !roles.includes(role)));
 
   useEffect(() => {
     if (isPending) return;
@@ -68,5 +74,5 @@ export default function RequireAuth({ children, roles }) {
 
   if (wrongRole) return <PageLoader label="Redirecting to your dashboard…" />;
 
-  return children;
+  return <>{children}</>;
 }
