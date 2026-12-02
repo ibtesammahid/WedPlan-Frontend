@@ -1,12 +1,12 @@
-import { clsx } from "clsx";
+import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 
 /** Merge Tailwind classes safely (used by every UI component). */
-export function cn(...inputs) {
+export function cn(...inputs: ClassValue[]): string {
   return twMerge(clsx(inputs));
 }
 
-export function formatPrice(value) {
+export function formatPrice(value: string | number | null | undefined): string {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
@@ -14,7 +14,7 @@ export function formatPrice(value) {
   }).format(Number(value) || 0);
 }
 
-export function formatDate(value) {
+export function formatDate(value: string | number | Date | null | undefined): string {
   if (!value) return "—";
   return new Intl.DateTimeFormat("en-US", {
     day: "numeric",
@@ -23,7 +23,7 @@ export function formatDate(value) {
   }).format(new Date(value));
 }
 
-export function formatDateTime(value) {
+export function formatDateTime(value: string | number | Date | null | undefined): string {
   if (!value) return "—";
   return new Intl.DateTimeFormat("en-US", {
     day: "numeric",
@@ -34,7 +34,7 @@ export function formatDateTime(value) {
   }).format(new Date(value));
 }
 
-export function initials(name = "") {
+export function initials(name = ""): string {
   return name
     .split(" ")
     .filter(Boolean)
@@ -43,6 +43,6 @@ export function initials(name = "") {
     .join("");
 }
 
-export function titleCase(value = "") {
+export function titleCase(value = ""): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }

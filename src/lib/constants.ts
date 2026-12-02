@@ -1,12 +1,21 @@
+import type { Role } from "@/types";
+
 export const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
-export const ROLE_HOME = {
+export const ROLE_HOME: Record<Role, string> = {
   admin: "/dashboard/admin",
   vendor: "/dashboard/vendor",
   customer: "/dashboard/customer",
 };
 
-export const SERVICE_CATEGORIES = [
+export interface ServiceCategory {
+  name: string;
+  short: string;
+  description: string;
+  icon: string;
+}
+
+export const SERVICE_CATEGORIES: ServiceCategory[] = [
   {
     name: "Photography & Videography",
     short: "Photography",
@@ -45,7 +54,13 @@ export const SERVICE_CATEGORIES = [
   },
 ];
 
-export const DASHBOARD_LINKS = {
+export interface DashboardLink {
+  href: string;
+  label: string;
+  icon: string;
+}
+
+export const DASHBOARD_LINKS: Record<Role, DashboardLink[]> = {
   vendor: [
     { href: "/dashboard/vendor", label: "Overview", icon: "home" },
     { href: "/dashboard/vendor/services", label: "My Services", icon: "sparkles" },
@@ -68,7 +83,7 @@ export const DASHBOARD_LINKS = {
   ],
 };
 
-export const STATUS_STYLES = {
+export const STATUS_STYLES: Record<string, string> = {
   pending: "bg-amber-50 text-amber-700 border-amber-200",
   approved: "bg-sage-light text-sage border-sage/30",
   accepted: "bg-sage-light text-sage border-sage/30",

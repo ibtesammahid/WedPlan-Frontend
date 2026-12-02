@@ -1,7 +1,9 @@
 "use client";
 
+// TODO (Backend API): Set NEXT_PUBLIC_API_URL to your deployed Express API. All calls below go through api().
 import { authClient } from "./auth-client";
 import { API_URL } from "./constants";
+import type { ApiResponse } from "@/types";
 
 /**
  * Fetch helper for the Express API.
@@ -11,15 +13,16 @@ import { API_URL } from "./constants";
  * The token is cached for a few minutes to avoid an extra request each time.
  */
 
-let cachedToken = null;
+let cachedToken: string | null = null;
 let cachedUntil = 0;
 
-export function clearTokenCache() {
+export function clearTokenCache(): void {
   cachedToken = null;
   cachedUntil = 0;
 }
 
-async function getToken() {
+// TODO (Backend API): This exchanges the Better Auth session cookie for a JWT. If you swap auth providers, replace this token exchange and keep the Bearer header.
+async function getToken(): Promise<string | null> {
   if (cachedToken && Date.now() < cachedUntil) return cachedToken;
 
   try {
@@ -36,8 +39,18 @@ async function getToken() {
   return null;
 }
 
+export interface ApiOptions {
+  method?: string;
+  body?: unknown;
+  headers?: Record<string, string>;
+  retry?: boolean;
+}
+
 export class ApiError extends Error {
-  constructor(message, status, details) {
+  status: number;
+  details: unknown;
+
+  constructor(message: string, status: number, details?: unknown) {
     super(message);
     this.name = "ApiError";
     this.status = status;
@@ -45,7 +58,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function api(path, options = {}) {
+export async function api<T = unknown>(path: string, options: ApiOptions = {}): Promise<T> {
   const { method = "GET", body, headers = {}, retry = true } = options;
   const token = await getToken();
   const isFormData = body instanceof FormData;
@@ -62,28 +75,29 @@ export async function api(path, options = {}) {
     body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
   });
 
-  const data = await response.json().catch(() => null);
+  const data: unknown = await response.json().catch(() => null);
 
   // A stale JWT can be refreshed once by re-reading the session.
   if (response.status === 401 && retry && token) {
     clearTokenCache();
-    return api(path, { ...options, retry: false });
+    return api<T>(path, { ...options, retry: false });
   }
 
   if (!response.ok) {
     const message =
-      data?.message ||
+      getMessage(data) ||
       (response.status === 403
         ? "You do not have permission to do that."
         : "Something went wrong. Please try again.");
-    throw new ApiError(message, response.status, data?.details);
+    throw new ApiError(message, response.status, getDetails(data));
   }
 
-  return data;
+  return data as T;
 }
 
 /** Upload an image to the backend, which forwards it to ImgBB. */
-export async function uploadImage(file) {
+// TODO (Backend API): This upload forwards to your /api/uploads endpoint (ImgBB). Wire your own storage here if needed.
+export async function uploadImage(file: File): Promise<string> {
   const formData = new FormData();
   formData.append("image", file);
 
@@ -93,12 +107,22 @@ export async function uploadImage(file) {
     body: formData,
   });
 
-  const data = await response.json().catch(() => null);
+  const data: unknown = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new ApiError(data?.message || "Image upload failed.", response.status, data?.details);
+    throw new ApiError(getMessage(data) || "Image upload failed.", response.status, getDetails(data));
   }
 
-  return data.data.url;
+  return (data as ApiResponse<{ url: string }>).data.url;
+}
+
+function getMessage(data: unknown): string | undefined {
+  if (typeof data !== "object" || data === null || !("message" in data)) return undefined;
+  return typeof data.message === "string" ? data.message : undefined;
+}
+
+function getDetails(data: unknown): unknown {
+  if (typeof data !== "object" || data === null || !("details" in data)) return undefined;
+  return data.details;
 }
 
 export { API_URL };
