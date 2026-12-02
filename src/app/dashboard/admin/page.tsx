@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import type { LucideIcon } from "lucide-react";
 import {
   ArrowRight,
   CircleDollarSign,
@@ -25,16 +26,38 @@ import EmptyState from "@/components/ui/empty-state";
 import { buttonClasses } from "@/components/ui/button";
 import { useApi } from "@/hooks/use-api";
 import { formatDate, formatDateTime, formatPrice } from "@/lib/utils";
+import type { Service, Transaction } from "@/types";
+
+interface AdminStats {
+  totalUsers?: number;
+  totalVendors?: number;
+  totalCustomers?: number;
+  totalServices?: number;
+  pendingServices?: number;
+  totalTransactions?: number;
+  totalRevenue?: number;
+}
+
+interface AdminTransaction extends Omit<Transaction, "sessionId"> {
+  stripeSessionId?: string | null;
+}
+
+interface QuickLink {
+  href: string;
+  label: string;
+  description: string;
+  icon: LucideIcon;
+}
 
 /** Revenue can include cents, so show the full USD amount. */
-function formatUsd(value) {
+function formatUsd(value: number | null | undefined) {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
   }).format(Number(value) || 0);
 }
 
-const quickLinks = [
+const quickLinks: QuickLink[] = [
   {
     href: "/dashboard/admin/users",
     label: "Manage users",
@@ -57,9 +80,9 @@ const quickLinks = [
 
 export default function AdminOverviewPage() {
   const { user } = useAuth();
-  const stats = useApi("/admin/stats");
-  const pendingServices = useApi("/admin/services?status=pending&limit=5");
-  const transactions = useApi("/admin/transactions");
+  const stats = useApi<AdminStats>("/admin/stats");
+  const pendingServices = useApi<Service[]>("/admin/services?status=pending&limit=5");
+  const transactions = useApi<AdminTransaction[]>("/admin/transactions");
 
   const numbers = stats.data ?? {};
   const pending = pendingServices.data ?? [];
