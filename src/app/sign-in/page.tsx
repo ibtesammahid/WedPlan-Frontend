@@ -8,7 +8,7 @@ import { ArrowRight, Heart, Loader2, Lock, Mail } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
 import { useAuth } from "@/components/providers";
-import { ROLE_HOME } from "@/lib/constants";
+import { API_URL, ROLE_HOME } from "@/lib/constants";
 import Button from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import type { User } from "@/types";
@@ -52,10 +52,23 @@ function SignInForm() {
 
     setLoading(true);
 
-    const { data, error: authError } = await authClient.signIn.email({
-      email: form.email.trim(),
-      password: form.password,
-    });
+    // A network failure (for example, the Express API is not running) throws
+    // here instead of returning an authError. Show a useful message.
+    let result: Awaited<ReturnType<typeof authClient.signIn.email>>;
+    try {
+      result = await authClient.signIn.email({
+        email: form.email.trim(),
+        password: form.password,
+      });
+    } catch {
+      setLoading(false);
+      const message = `Could not reach the WedPlan API at ${API_URL}. Make sure the backend is running and try again.`;
+      setError(message);
+      toast.error(message);
+      return;
+    }
+
+    const { data, error: authError } = result;
 
     if (authError) {
       setLoading(false);
