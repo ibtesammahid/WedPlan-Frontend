@@ -58,16 +58,30 @@ every protected request.
 
 ## Payment integration
 
-`/dashboard/vendor/subscription` asks the backend to create a Stripe Checkout session. The
-success page polls the backend, but Premium is granted only after the backend's signature-verified
-Stripe webhook marks the transaction successful. The integration seams are marked with
+`/dashboard/vendor/subscription` calls the Next.js route handler at
+`src/app/api/checkout_session/route.ts`. That route verifies the vendor's JWT with the Express
+API, records a pending transaction and creates a Stripe Checkout session. The success page polls
+the backend, but Premium is granted only after the backend's signature-verified Stripe webhook
+marks the transaction successful. The integration seams are marked with
 `TODO (Payment integration)` comments in the source.
+
+Stripe variables for this app live in `frontend/.env.local`:
+
+```env
+NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_...
+STRIPE_SECRET_KEY=sk_test_...
+```
+
+`STRIPE_SECRET_KEY` is server-only and must never be prefixed with `NEXT_PUBLIC_`. The same Stripe
+account's secret key and webhook secret must also be set in `backend/.env` so the backend can
+verify webhook events.
 
 ## Deployment
 
 - Framework preset: Next.js
 - Root directory: `frontend`
 - Set `NEXT_PUBLIC_API_URL` to the deployed API origin.
+- Set `STRIPE_SECRET_KEY` (server-only) and `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` for Premium checkout.
 - Redeploy after changing environment variables.
 
 Repository: https://github.com/ibtesammahid/WedPlan-Frontend
