@@ -60,12 +60,20 @@ every protected request.
 
 `/dashboard/vendor/subscription` calls the Next.js route handler at
 `src/app/api/checkout_session/route.ts`. That route verifies the vendor's JWT with the Express
-API, records a pending transaction and creates a Stripe Checkout session. The success page polls
-the backend, but Premium is granted only after the backend's signature-verified Stripe webhook
-marks the transaction successful. The integration seams are marked with
-`TODO (Payment integration)` comments in the source.
+API and starts the payment flow.
 
-Stripe variables for this app live in `frontend/.env.local`:
+The project defaults to a **built-in demo checkout**:
+
+```env
+NEXT_PUBLIC_PAYMENT_MODE=demo
+```
+
+In demo mode the route returns `/payment/demo`, a realistic checkout page with a pre-filled test
+card. Paying calls `POST /api/subscriptions/demo/complete`, which marks the transaction
+successful and grants 30 days of Premium. No real card is charged and no Stripe account is
+needed. The success page still polls the backend before showing Premium.
+
+To use real Stripe test mode, set `NEXT_PUBLIC_PAYMENT_MODE=stripe` and add:
 
 ```env
 NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_...
@@ -81,7 +89,8 @@ verify webhook events.
 - Framework preset: Next.js
 - Root directory: `frontend`
 - Set `NEXT_PUBLIC_API_URL` to the deployed API origin.
-- Set `STRIPE_SECRET_KEY` (server-only) and `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` for Premium checkout.
+- Set `NEXT_PUBLIC_PAYMENT_MODE=demo` to match the backend.
+- Stripe keys are only needed when switching to `stripe` mode.
 - Redeploy after changing environment variables.
 
 Repository: https://github.com/ibtesammahid/WedPlan-Frontend
