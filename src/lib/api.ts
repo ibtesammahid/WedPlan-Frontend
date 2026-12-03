@@ -39,6 +39,14 @@ async function getToken(): Promise<string | null> {
   return null;
 }
 
+/**
+ * The JWT is also needed by same-origin Next.js route handlers (for example
+ * /api/checkout_session), which forward it to the Express API.
+ */
+export async function getAuthToken(): Promise<string | null> {
+  return getToken();
+}
+
 export interface ApiOptions {
   method?: string;
   body?: unknown;

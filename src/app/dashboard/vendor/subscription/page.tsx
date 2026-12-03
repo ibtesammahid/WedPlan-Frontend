@@ -14,7 +14,7 @@ import {
 import { toast } from "sonner";
 import DashboardHeader from "@/components/dashboard-header";
 import { useApi } from "@/hooks/use-api";
-import { api } from "@/lib/api";
+import { ApiError, getAuthToken } from "@/lib/api";
 import { formatDate, formatPrice } from "@/lib/utils";
 import Badge from "@/components/ui/badge";
 import Button, { buttonClasses } from "@/components/ui/button";
@@ -24,8 +24,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { User } from "@/types";
 
 interface CheckoutResponse {
+  message?: string;
   data?: {
     url?: string;
+    sessionId?: string;
   };
 }
 
@@ -62,14 +64,36 @@ export default function VendorSubscriptionPage() {
   const plan = profile?.subscriptionPlan ?? "free";
   const isPremium = plan === "premium";
 
-  // TODO (Payment integration): POST /subscriptions/checkout creates a Stripe Checkout session in the Express backend. Replace this call with your own payment provider if needed.
-  // TODO (Payment integration): Premium is activated only by the verified Stripe webhook, never by this redirect.
+  // TODO (Payment integration): POST /api/checkout_session is a Next.js route
+  // handler that creates the Stripe Checkout session from the frontend server.
+  // TODO (Payment integration): Premium is activated only by the verified
+  // Stripe webhook in the Express backend, never by this redirect.
   async function startCheckout(): Promise<void> {
     setCheckingOut(true);
     setCheckoutError("");
 
     try {
-      const result = await api<CheckoutResponse>("/subscriptions/checkout", { method: "POST" });
+      const token = await getAuthToken();
+      if (!token) {
+        throw new ApiError("Please sign in again to start a checkout.", 401);
+      }
+
+      const response = await fetch("/api/checkout_session", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+      });
+
+      const result = (await response.json().catch(() => null)) as CheckoutResponse | null;
+
+      if (!response.ok) {
+        throw new ApiError(
+          result?.message || "Could not start checkout.",
+          response.status,
+          result,
+        );
+      }
+
       const url = result?.data?.url;
 
       if (!url) {
