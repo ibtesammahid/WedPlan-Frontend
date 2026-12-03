@@ -35,6 +35,7 @@ interface CheckoutStatusResponse {
 function PaymentSuccessContent() {
   const searchParams = useSearchParams();
   const sessionId = searchParams.get("session_id");
+  const isDemo = Boolean(sessionId?.startsWith("demo_"));
   const { refetch } = useAuth();
 
   // Keep the latest refetch in a ref so the polling effect does not restart.
@@ -49,7 +50,8 @@ function PaymentSuccessContent() {
   const [attempts, setAttempts] = useState(0);
   const [refreshKey, setRefreshKey] = useState(0);
 
-  // TODO (Payment integration): This polls GET /subscriptions/checkout/:sessionId. Keep polling until your backend confirms the signed webhook marked the transaction successful.
+  // Poll GET /subscriptions/checkout/:sessionId until the server confirms the
+  // transaction. The redirect alone must never grant Premium.
   useEffect(() => {
     if (!sessionId) return;
 
@@ -138,8 +140,8 @@ function PaymentSuccessContent() {
           </span>
           <h1 className="mt-5 font-display text-3xl">No payment session found</h1>
           <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-            This link does not include a Stripe checkout session. If you just finished a payment,
-            open your subscription page to see the latest plan.
+            This link does not include a checkout session. If you just finished a payment, open
+            your subscription page to see the latest plan.
           </p>
           <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
             <Link href="/dashboard/vendor/subscription" className={buttonClasses()}>
@@ -166,8 +168,9 @@ function PaymentSuccessContent() {
           </span>
           <h1 className="mt-5 font-display text-3xl">Confirming your payment</h1>
           <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-            Stripe is confirming your payment with our server. This usually takes a few seconds, so
-            please keep this page open.
+            {isDemo
+              ? "The demo payment is being confirmed with our server. This usually takes a few seconds, so please keep this page open."
+              : "Stripe is confirming your payment with our server. This usually takes a few seconds, so please keep this page open."}
           </p>
           <p className="mt-4 text-xs text-ink-soft">
             Checking attempt {attempts} of {MAX_ATTEMPTS}
@@ -194,7 +197,7 @@ function PaymentSuccessContent() {
               <CheckCircle2 className="size-8" />
             </span>
             <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.25em] text-sage">
-              Payment confirmed by Stripe
+              {isDemo ? "Demo payment approved" : "Payment confirmed by Stripe"}
             </p>
             <h1 className="mt-2 font-display text-4xl">Welcome to Premium</h1>
             <p className="mt-2 text-sm text-ink-soft">
@@ -246,7 +249,8 @@ function PaymentSuccessContent() {
             </div>
 
             <p className="flex items-center justify-center gap-1.5 text-[11px] text-ink-soft">
-              <ShieldCheck className="size-3.5 text-sage" /> Verified securely through Stripe
+              <ShieldCheck className="size-3.5 text-sage" />
+              {isDemo ? "Simulated payment — no real charge" : "Verified securely through Stripe"}
             </p>
           </div>
         </motion.div>
@@ -263,8 +267,8 @@ function PaymentSuccessContent() {
           </span>
           <h1 className="mt-5 font-display text-3xl">Payment was not completed</h1>
           <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-            Stripe reported that this checkout did not complete, so your plan has not changed and
-            you have not been charged for Premium.
+            This checkout did not complete, so your plan has not changed and you have not been
+            charged for Premium.
           </p>
           <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
             <Link href="/dashboard/vendor/subscription" className={buttonClasses()}>
@@ -290,7 +294,7 @@ function PaymentSuccessContent() {
           <p className="mt-2 text-sm leading-relaxed text-ink-soft">{error}</p>
           <p className="mt-2 text-xs text-ink-soft">
             If you were charged, sign in with the vendor account that started the checkout and try
-            again. Nothing is activated until the webhook confirms it.
+            again. Nothing is activated until the server confirms the payment.
           </p>
           <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
             <Button onClick={retry}>Try again</Button>
@@ -303,8 +307,8 @@ function PaymentSuccessContent() {
     );
   }
 
-  // phase === "waiting": Stripe returned the vendor here, but the webhook has
-  // not confirmed the payment yet. Never claim premium from the redirect alone.
+  // phase === "waiting": the provider returned the vendor here, but the server
+  // has not confirmed the payment yet. Never claim Premium from the redirect alone.
   return (
     <main className="container-page flex min-h-[70vh] items-center justify-center py-16">
       <div className="w-full max-w-xl rounded-3xl border border-line bg-white p-8 text-center shadow-sm sm:p-10">
@@ -313,8 +317,8 @@ function PaymentSuccessContent() {
         </span>
         <h1 className="mt-5 font-display text-3xl">Payment received — awaiting confirmation</h1>
         <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-          Stripe has your payment, but our server has not finished confirming it yet. Premium is
-          not marked active on this page until that confirmation arrives.
+          The payment provider has your payment, but our server has not finished confirming it yet.
+          Premium is not marked active on this page until that confirmation arrives.
         </p>
         <p className="mt-3 rounded-xl bg-cream px-4 py-3 text-xs leading-relaxed text-ink-soft">
           This can take up to a minute. You will not be charged twice by refreshing this page.

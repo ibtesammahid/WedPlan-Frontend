@@ -28,10 +28,12 @@ interface CheckoutResponse {
   data?: {
     url?: string;
     sessionId?: string;
+    mode?: "demo" | "stripe";
   };
 }
 
 const PREMIUM_PRICE = 29;
+const DEMO_MODE = (process.env.NEXT_PUBLIC_PAYMENT_MODE ?? "demo").toLowerCase() !== "stripe";
 
 const freeFeatures = [
   "Up to 3 active service listings",
@@ -64,10 +66,9 @@ export default function VendorSubscriptionPage() {
   const plan = profile?.subscriptionPlan ?? "free";
   const isPremium = plan === "premium";
 
-  // TODO (Payment integration): POST /api/checkout_session is a Next.js route
-  // handler that creates the Stripe Checkout session from the frontend server.
-  // TODO (Payment integration): Premium is activated only by the verified
-  // Stripe webhook in the Express backend, never by this redirect.
+  // POST /api/checkout_session starts the payment flow from the frontend
+  // server. Demo mode returns /payment/demo; Stripe mode returns the hosted
+  // Stripe Checkout URL. Premium is always activated by the server.
   async function startCheckout(): Promise<void> {
     setCheckingOut(true);
     setCheckoutError("");
@@ -97,17 +98,18 @@ export default function VendorSubscriptionPage() {
       const url = result?.data?.url;
 
       if (!url) {
-        throw new Error("Stripe did not return a checkout link. Please try again.");
+        throw new Error("The checkout did not return a link. Please try again.");
       }
 
-      // Hand the vendor over to Stripe's secure hosted checkout.
+      // Demo mode opens the internal demo checkout. Stripe mode opens the
+      // hosted Stripe Checkout page.
       window.location.href = url;
     } catch (err) {
       const apiError = err as { message?: string; status?: number };
       const message = apiError.message || "Could not start checkout.";
       const hint =
         apiError.status === 503
-          ? `${message} Stripe is not configured on this environment yet — ask the site admin to add the Stripe keys.`
+          ? `${message} Payments are not configured on this environment yet — ask the site admin to check the payment settings.`
           : message;
 
       setCheckoutError(hint);
@@ -272,7 +274,8 @@ export default function VendorSubscriptionPage() {
                     disabled={checkingOut}
                     onClick={startCheckout}
                   >
-                    <Crown className="size-4" /> Upgrade to Premium
+                    <Crown className="size-4" />
+                    {DEMO_MODE ? "Try demo checkout" : "Upgrade to Premium"}
                   </Button>
                   {checkoutError && (
                     <p className="mt-3 rounded-xl border border-rose/20 bg-rose-light px-4 py-3 text-xs leading-relaxed text-rose-dark">
@@ -280,7 +283,8 @@ export default function VendorSubscriptionPage() {
                     </p>
                   )}
                   <p className="mt-3 text-center text-[11px] text-ink-soft">
-                    One-time payment of {formatPrice(PREMIUM_PRICE)}. No auto-renewal.
+                    {DEMO_MODE ? "Demo payment" : "One-time payment"} of{" "}
+                    {formatPrice(PREMIUM_PRICE)}. No auto-renewal.
                   </p>
                 </>
               )}
@@ -319,9 +323,20 @@ export default function VendorSubscriptionPage() {
       <div className="mt-6 flex gap-3 rounded-2xl border border-line bg-white px-5 py-4 text-sm text-ink-soft">
         <Lock className="mt-0.5 size-4 shrink-0 text-rose" />
         <p>
-          <strong className="font-medium text-ink">Secure checkout with Stripe.</strong> Payments
-          run in Stripe test mode in this project. Premium is activated only after Stripe&apos;s
-          webhook confirms the payment — returning to the success page alone does not unlock it.
+          {DEMO_MODE ? (
+            <>
+              <strong className="font-medium text-ink">Demo checkout.</strong> No real card is
+              charged. This project simulates the payment confirmation so you can demonstrate the
+              full Premium upgrade without a Stripe account.
+            </>
+          ) : (
+            <>
+              <strong className="font-medium text-ink">Secure checkout with Stripe.</strong>{" "}
+              Payments run in Stripe test mode in this project. Premium is activated only after
+              Stripe&apos;s webhook confirms the payment — returning to the success page alone does
+              not unlock it.
+            </>
+          )}
         </p>
       </div>
     </div>

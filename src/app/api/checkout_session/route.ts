@@ -6,13 +6,17 @@ import type { User } from "@/types";
 /**
  * POST /api/checkout_session
  *
- * Creates a Stripe Checkout session for the signed-in vendor from the Next.js
- * server. The browser sends the Better Auth JWT in the Authorization header;
- * this route forwards it to the Express API to confirm the vendor is real,
- * unblocked and still on the free plan.
+ * Starts a Premium checkout for the signed-in vendor. The browser sends the
+ * Better Auth JWT in the Authorization header; this route forwards it to the
+ * Express API to confirm the vendor is real, unblocked and still on the free
+ * plan.
  *
- * Premium is NOT activated here. The Express webhook remains the only place
- * that marks a payment successful and grants Premium.
+ * Two modes are supported:
+ * - demo (default): returns an internal /payment/demo URL. No card is charged.
+ * - stripe: returns a hosted Stripe Checkout URL. Premium is activated only by
+ *   the signature-verified Stripe webhook, never by the success redirect.
+ *
+ * Switch modes with NEXT_PUBLIC_PAYMENT_MODE=demo|stripe.
  */
 
 // Stripe's SDK needs the Node.js runtime, not the Edge runtime.
@@ -20,24 +24,33 @@ export const runtime = "nodejs";
 
 const PREMIUM_PRICE_CENTS = 29 * 100;
 const PREMIUM_DURATION_DAYS = 30;
+const DEMO_MODE = (process.env.NEXT_PUBLIC_PAYMENT_MODE ?? "demo").toLowerCase() !== "stripe";
 
 interface ProfileResponse {
   data?: User;
   message?: string;
 }
 
-interface PendingTransactionResponse {
+interface TransactionResponse {
   data?: {
     transactionId?: string;
   };
   message?: string;
 }
 
-interface StripeSessionResponse {
+interface DemoStartResponse {
+  data?: {
+    sessionId?: string;
+  };
+  message?: string;
+}
+
+interface CheckoutSessionResponse {
   success: true;
   data: {
     url: string;
     sessionId: string;
+    mode: "demo" | "stripe";
   };
 }
 
@@ -59,13 +72,6 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   if (!authorization?.startsWith("Bearer ")) {
     return errorResponse("Please sign in to start a checkout.", 401);
-  }
-
-  if (!stripe) {
-    return errorResponse(
-      "Stripe is not configured. Add STRIPE_SECRET_KEY to the frontend environment.",
-      503,
-    );
   }
 
   // Ask the Express API who this JWT belongs to. This keeps the role, blocked
@@ -103,6 +109,55 @@ export async function POST(request: Request): Promise<NextResponse> {
     return errorResponse("You already have an active Premium subscription.", 400);
   }
 
+  const origin = new URL(request.url).origin;
+
+  // ── Demo mode: no real payment provider, no card charged ──────────────────
+  if (DEMO_MODE) {
+    let demoResponse: Response;
+    try {
+      demoResponse = await fetch(`${API_URL}/api/subscriptions/demo/start`, {
+        method: "POST",
+        headers: { Authorization: authorization },
+        cache: "no-store",
+      });
+    } catch {
+      return errorResponse("Could not reach the WedPlan API to start the payment.", 502);
+    }
+
+    const demoBody = (await readJson(demoResponse)) as DemoStartResponse | null;
+
+    if (!demoResponse.ok) {
+      return errorResponse(
+        demoBody?.message || "Could not prepare the demo payment.",
+        demoResponse.status,
+      );
+    }
+
+    const sessionId = demoBody?.data?.sessionId;
+    if (!sessionId) {
+      return errorResponse("Could not prepare the demo payment. Please try again.", 502);
+    }
+
+    const payload: CheckoutSessionResponse = {
+      success: true,
+      data: {
+        url: `${origin}/payment/demo?session_id=${encodeURIComponent(sessionId)}`,
+        sessionId,
+        mode: "demo",
+      },
+    };
+
+    return NextResponse.json(payload);
+  }
+
+  // ── Stripe mode: hosted Checkout session ──────────────────────────────────
+  if (!stripe) {
+    return errorResponse(
+      "Stripe is not configured. Add STRIPE_SECRET_KEY to the frontend environment.",
+      503,
+    );
+  }
+
   // Record the attempt in the Express API so the success page and the admin
   // transaction history can follow this frontend-created session. The API also
   // re-checks the vendor role and current plan using the same JWT.
@@ -117,7 +172,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     return errorResponse("Could not reach the WedPlan API to start the payment.", 502);
   }
 
-  const pendingBody = (await readJson(pendingResponse)) as PendingTransactionResponse | null;
+  const pendingBody = (await readJson(pendingResponse)) as TransactionResponse | null;
 
   if (!pendingResponse.ok) {
     return errorResponse(
@@ -130,8 +185,6 @@ export async function POST(request: Request): Promise<NextResponse> {
   if (!transactionId) {
     return errorResponse("Could not prepare the payment. Please try again.", 502);
   }
-
-  const origin = new URL(request.url).origin;
 
   try {
     // TODO (Payment integration): This creates a hosted Stripe Checkout
@@ -167,9 +220,9 @@ export async function POST(request: Request): Promise<NextResponse> {
       return errorResponse("Stripe did not return a checkout URL. Please try again.", 502);
     }
 
-    const payload: StripeSessionResponse = {
+    const payload: CheckoutSessionResponse = {
       success: true,
-      data: { url: session.url, sessionId: session.id },
+      data: { url: session.url, sessionId: session.id, mode: "stripe" },
     };
 
     return NextResponse.json(payload);

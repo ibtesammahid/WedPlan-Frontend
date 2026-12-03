@@ -15,8 +15,8 @@ export default function PaymentCancelPage() {
         </p>
         <h1 className="mt-2 font-display text-4xl">No payment was made</h1>
         <p className="mt-3 text-sm leading-relaxed text-ink-soft">
-          You left Stripe before finishing checkout, so your card was not charged and your plan is
-          unchanged. You can upgrade whenever the timing feels right.
+          You left checkout before finishing, so no payment was made and your plan is unchanged.
+          You can upgrade whenever the timing feels right.
         </p>
 
         <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
@@ -32,7 +32,7 @@ export default function PaymentCancelPage() {
         </div>
 
         <p className="mt-6 flex items-center justify-center gap-1.5 text-[11px] text-ink-soft">
-          <ShieldCheck className="size-3.5 text-sage" /> Secure checkout powered by Stripe
+          <ShieldCheck className="size-3.5 text-sage" /> Secure checkout
         </p>
       </div>
     </main>
