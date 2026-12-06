@@ -33,7 +33,7 @@ interface CheckoutResponse {
 }
 
 const PREMIUM_PRICE = 29;
-const DEMO_MODE = (process.env.NEXT_PUBLIC_PAYMENT_MODE ?? "demo").toLowerCase() !== "stripe";
+const DEMO_MODE = (process.env.NEXT_PUBLIC_PAYMENT_MODE ?? "stripe").toLowerCase() === "demo";
 
 const freeFeatures = [
   "Up to 3 active service listings",

@@ -62,35 +62,30 @@ every protected request.
 `src/app/api/checkout_session/route.ts`. That route verifies the vendor's JWT with the Express
 API and starts the payment flow.
 
-The project defaults to a **built-in demo checkout**:
+The default flow is real Stripe Checkout in test mode:
 
 ```env
-NEXT_PUBLIC_PAYMENT_MODE=demo
-```
-
-In demo mode the route returns `/payment/demo`, a realistic checkout page with a pre-filled test
-card. Paying calls `POST /api/subscriptions/demo/complete`, which marks the transaction
-successful and grants 30 days of Premium. No real card is charged and no Stripe account is
-needed. The success page still polls the backend before showing Premium.
-
-To use real Stripe test mode, set `NEXT_PUBLIC_PAYMENT_MODE=stripe` and add:
-
-```env
-NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_...
+NEXT_PUBLIC_PAYMENT_MODE=stripe
 STRIPE_SECRET_KEY=sk_test_...
 ```
 
+The route records a pending transaction and creates a Stripe Checkout session, then redirects the
+browser to Stripe. After payment, the success page polls the Express API, which confirms the paid
+session with Stripe before granting Premium. A webhook is optional.
+
 `STRIPE_SECRET_KEY` is server-only and must never be prefixed with `NEXT_PUBLIC_`. The same Stripe
-account's secret key and webhook secret must also be set in `backend/.env` so the backend can
-verify webhook events.
+account's secret key must also be set in `backend/.env`, because the backend retrieves the session
+to confirm payment.
+
+For the built-in demo instead, set `NEXT_PUBLIC_PAYMENT_MODE=demo` and `PAYMENT_MODE=demo` in
+`backend/.env`.
 
 ## Deployment
 
 - Framework preset: Next.js
 - Root directory: `frontend`
 - Set `NEXT_PUBLIC_API_URL` to the deployed API origin.
-- Set `NEXT_PUBLIC_PAYMENT_MODE=demo` to match the backend.
-- Stripe keys are only needed when switching to `stripe` mode.
+- Set `NEXT_PUBLIC_PAYMENT_MODE=stripe` (default) and `STRIPE_SECRET_KEY` to match the backend.
 - Redeploy after changing environment variables.
 
 Repository: https://github.com/ibtesammahid/WedPlan-Frontend

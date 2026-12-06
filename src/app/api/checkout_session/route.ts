@@ -12,11 +12,11 @@ import type { User } from "@/types";
  * plan.
  *
  * Two modes are supported:
- * - demo (default): returns an internal /payment/demo URL. No card is charged.
- * - stripe: returns a hosted Stripe Checkout URL. Premium is activated only by
- *   the signature-verified Stripe webhook, never by the success redirect.
+ * - stripe (default): returns a hosted Stripe Checkout URL. Premium is granted
+ *   only after the Express API confirms with Stripe that the session was paid.
+ * - demo: returns an internal /payment/demo URL. No card is charged.
  *
- * Switch modes with NEXT_PUBLIC_PAYMENT_MODE=demo|stripe.
+ * Switch modes with NEXT_PUBLIC_PAYMENT_MODE=stripe|demo.
  */
 
 // Stripe's SDK needs the Node.js runtime, not the Edge runtime.
@@ -24,7 +24,7 @@ export const runtime = "nodejs";
 
 const PREMIUM_PRICE_CENTS = 29 * 100;
 const PREMIUM_DURATION_DAYS = 30;
-const DEMO_MODE = (process.env.NEXT_PUBLIC_PAYMENT_MODE ?? "demo").toLowerCase() !== "stripe";
+const DEMO_MODE = (process.env.NEXT_PUBLIC_PAYMENT_MODE ?? "stripe").toLowerCase() === "demo";
 
 interface ProfileResponse {
   data?: User;
