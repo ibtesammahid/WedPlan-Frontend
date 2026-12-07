@@ -332,9 +332,9 @@ export default function VendorSubscriptionPage() {
           ) : (
             <>
               <strong className="font-medium text-ink">Secure checkout with Stripe.</strong>{" "}
-              Payments run in Stripe test mode in this project. Premium is activated only after
-              Stripe&apos;s webhook confirms the payment — returning to the success page alone does
-              not unlock it.
+              Payments run in Stripe test mode in this project. After you pay, Stripe returns you to
+              the success page and our server verifies the payment directly with Stripe before
+              Premium is unlocked.
             </>
           )}
         </p>
