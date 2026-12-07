@@ -18,6 +18,21 @@ interface SignInFormState {
   password: string;
 }
 
+/** Turn a Better Auth OAuth error code into a message a visitor can act on. */
+function oauthErrorMessage(code: string | null): string {
+  switch (code) {
+    case "state_mismatch":
+    case "state_not_found":
+      return "Google sign-in expired or was blocked. Please try again and finish on Google's page without a long pause.";
+    case "access_denied":
+      return "Google sign-in was cancelled.";
+    case "invalid_code":
+      return "Google sign-in could not be completed. Please try again.";
+    default:
+      return "Google sign-in could not be completed. Please try again.";
+  }
+}
+
 function SignInForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -32,7 +47,12 @@ function SignInForm() {
   const [form, setForm] = useState<SignInFormState>({ email: "", password: "" });
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const [error, setError] = useState("");
+  // Surface OAuth failures (for example an expired Google state) when OAuth
+  // sends the visitor back to /sign-in?error=...
+  const [error, setError] = useState(() => {
+    const oauthError = searchParams.get("error");
+    return oauthError ? oauthErrorMessage(oauthError) : "";
+  });
 
   function update<Field extends keyof SignInFormState>(
     field: Field,
@@ -103,6 +123,7 @@ function SignInForm() {
     const { error: authError } = await authClient.signIn.social({
       provider: "google",
       callbackURL: `${window.location.origin}/auth/callback`,
+      errorCallbackURL: `${window.location.origin}/sign-in`,
     });
 
     if (authError) {
