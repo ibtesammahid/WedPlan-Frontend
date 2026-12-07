@@ -84,8 +84,8 @@ function ProfileForm({ profile, user, onSaved, refetch }: ProfileFormProps) {
       return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("Please choose an image smaller than 5 MB.");
+    if (file.size > 4 * 1024 * 1024) {
+      toast.error("Please choose an image smaller than 4 MB.");
       event.target.value = "";
       return;
     }
@@ -193,7 +193,7 @@ function ProfileForm({ profile, user, onSaved, refetch }: ProfileFormProps) {
                   )}
                 </div>
                 <p className="mt-2 text-xs text-ink-soft/80">
-                  JPG or PNG, up to 5 MB. A friendly face helps people recognise you.
+                  JPG or PNG, up to 4 MB. A friendly face helps people recognise you.
                 </p>
               </div>
             </div>

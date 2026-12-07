@@ -79,8 +79,8 @@ export default function SignUpPage() {
       toast.error("Choose an image file (JPG, PNG or WebP).");
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("That image is larger than 5 MB.");
+    if (file.size > 4 * 1024 * 1024) {
+      toast.error("That image is larger than 4 MB.");
       return;
     }
 
@@ -116,7 +116,18 @@ export default function SignUpPage() {
     try {
       let image = "";
       if (imageFile) {
-        image = await uploadImage(imageFile);
+        try {
+          image = await uploadImage(imageFile);
+        } catch (uploadError) {
+          // A profile photo is optional: never block account creation because
+          // the image host is down or rejects the file. The visitor can add a
+          // photo later from their profile page.
+          toast.warning(
+            uploadError instanceof Error
+              ? `${uploadError.message} Your account will be created without a photo.`
+              : "Photo upload failed. Your account will be created without a photo.",
+          );
+        }
       }
 
       const signUpPayload = {
@@ -251,7 +262,7 @@ export default function SignUpPage() {
             <Avatar src={preview} name={form.name || "New user"} size="lg" />
             <div className="flex-1">
               <p className="text-sm font-medium">Profile image <span className="text-ink-soft">(optional)</span></p>
-              <p className="text-xs text-ink-soft">JPG, PNG or WebP up to 5 MB.</p>
+              <p className="text-xs text-ink-soft">JPG, PNG or WebP up to 4 MB.</p>
               <div className="mt-2 flex gap-2">
                 <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs font-medium hover:border-rose hover:text-rose">
                   <Upload className="size-3.5" />
