@@ -116,7 +116,7 @@ function SignInForm() {
       <div className="relative hidden overflow-hidden lg:block">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="https://images.unsplash.com/photo-1465495976277-4387d4b0e4a9?auto=format&fit=crop&w=1200&q=80"
+          src="/sign-in-wedding.jpg"
           alt="Wedding table styled with flowers"
           className="absolute inset-0 size-full object-cover"
         />
